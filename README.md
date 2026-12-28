@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/EvanSaliba2020/estack/actions/workflows/ci.yml"><img src="https://github.com/EvanSaliba2020/estack/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Tools-Antigravity%20%C2%B7%20Claude%20Code%20%C2%B7%20Codex-6366f1?style=flat-square" alt="Antigravity, Claude Code, Codex" />
   <img src="https://img.shields.io/badge/Built%20For-T3%20Code-60a5fa?style=flat-square" alt="T3 Code" />
@@ -81,6 +82,8 @@ powershell -ExecutionPolicy Bypass -File "$HOME\.agent-stack\update-pstack.ps1"
 ```
 
 `update-pstack` clones upstream [`backnotprop/pstack`](https://github.com/backnotprop/pstack) into `~/.agent-stack/upstream-pstack` (ignored by git) and runs the installer. Existing files in `~/.claude/`, `~/.gemini/config/`, and `~/.codex/` are backed up with a `.bak.<timestamp>` suffix before any change. On Windows, skill folders use directory junctions so Admin rights and Developer Mode are not required. If Windows blocks single-file symlinks, `install.ps1` copies those files instead; re-run `install.ps1` after editing `RULES.md` or `models.json`, or turn on Developer Mode for live links.
+
+To verify your installation at any time, run `python3 ~/.agent-stack/scripts/doctor.py`. To remove all `estack` links and hooks cleanly without touching your other settings, run `~/.agent-stack/uninstall.sh` (macOS/Linux) or `powershell -ExecutionPolicy Bypass -File "$HOME\.agent-stack\uninstall.ps1"` (Windows).
 
 ---
 
@@ -209,6 +212,7 @@ After 2 failed attempts on the same bug, the orchestrator sends a fresh root-cau
 ├── EVOLUTION.md                # Dated log of upgrades, pruned rules, and skipped trends
 ├── scripts/sync-models.py      # Validates policy rules and regenerates roster files
 ├── scripts/doctor.py           # 1-command local health check across all 3 tools
+├── scripts/render-status.py    # Generates the interactive animated estack-status dashboard
 ├── hooks/safety-guard.py       # PreToolUse safety guard for Antigravity, Claude Code, and Codex
 ├── skills/
 │   ├── estack-status/          # Renders a live inline T3 Code status dashboard
@@ -220,6 +224,7 @@ After 2 failed attempts on the same bug, the orchestrator sends a fresh root-cau
 │   └── deep-audit/             # Security, performance, accessibility, and architecture audits
 ├── upstream-pstack/            # Verbatim MIT backnotprop/pstack (gitignored; cloned on install)
 ├── install.sh / install.ps1    # Idempotent installers for macOS, Linux, and Windows
+├── uninstall.sh / .ps1         # Cleanly removes estack links and hooks
 └── update-pstack.sh / .ps1     # Pulls upstream pstack and re-links skills
 ```
 

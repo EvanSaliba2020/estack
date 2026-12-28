@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout estack
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate skills, SVGs, models.json policy, and safety-guard
+        shell: python
+        run: |
+          import glob, json, subprocess, sys, tempfile, xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          # 1. Skills frontmatter
+          skills = sorted(glob.glob("skills/*/SKILL.md"))
+          assert len(skills) >= 7, f"Expected >=7 skills, got {skills}"
+          for p in skills:
+              txt = Path(p).read_text(encoding="utf-8")
+              assert txt.startswith("---\n") and "\nname:" in txt and "\ndescription:" in txt, f"Invalid frontmatter: {p}"
+
+          # 2. Strict XML on all SVG assets
+          for svg in glob.glob("assets/*.svg"):
+              ET.parse(svg)
+
+          # 3. sync-models.py policy enforcement
+          cfg = json.loads(Path("models.json").read_text(encoding="utf-8"))
+          with tempfile.TemporaryDirectory() as td:
+              bad1 = json.loads(json.dumps(cfg))
+              bad1["roles"]["review_audit"]["primary"]["vendor"] = bad1["roles"]["backend_systems"]["primary"]["vendor"]
+              Path(td, "models.json").write_text(json.dumps(bad1), encoding="utf-8")
+              r = subprocess.run([sys.executable, "scripts/sync-models.py", td], capture_output=True, text=True)
+              assert r.returncode != 0 and "must use different vendors" in r.stderr, (r.returncode, r.stderr)
+
+              bad2 = json.loads(json.dumps(cfg))
+              bad2["roles"]["orchestrator"]["primary"]["defaultEffort"] = "max"
+              Path(td, "models.json").write_text(json.dumps(bad2), encoding="utf-8")
+              r = subprocess.run([sys.executable, "scripts/sync-models.py", td], capture_output=True, text=True)
+              assert r.returncode != 0 and "cannot default to" in r.stderr, (r.returncode, r.stderr)
+
+          # 4. safety-guard.py tests (Antigravity, Claude Code, Codex, Windows)
+          def run_guard(payload):
+              p = subprocess.run([sys.executable, "hooks/safety-guard.py"], input=json.dumps(payload), text=True, capture_output=True)
+              return p.returncode, p.stdout.strip(), p.stderr.strip()
+
+          rc, out, _ = run_guard({"toolCall": {"name": "run_command", "args": {"CommandLine": "rm -rf /"}}})
+          assert rc == 0 and json.loads(out)["decision"] == "deny"
+          rc, out, _ = run_guard({"toolCall": {"name": "run_command", "args": {"CommandLine": "Remove-Item -Recurse -Force C:\\"}}})
+          assert rc == 0 and json.loads(out)["decision"] == "deny"
+          rc, out, _ = run_guard({"toolCall": {"name": "run_command", "args": {"CommandLine": "rm -rf dist && npm test"}}})
+          assert rc == 0 and json.loads(out)["decision"] == "allow"
+          rc, _, err = run_guard({"tool_name": "Bash", "tool_input": {"command": "git push -f origin main"}})
+          assert rc == 2 and "Blocked" in err
+          rc, _, err = run_guard({"tool_name": "exec_command", "tool_input": {"cmd": "DROP DATABASE prod"}})
+          assert rc == 2 and "Blocked" in err
+          rc, _, err = run_guard({"tool_name": "exec_command", "tool_input": {"cmd": "git status"}})
+          assert rc == 0 and err == ""
+          print("Core validations passed.")
+
+      - name: Clone upstream pstack and test Unix install / doctor / uninstall
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n install.sh update-pstack.sh uninstall.sh
+          git clone --depth 1 https://github.com/backnotprop/pstack.git upstream-pstack
+          TEST_HOME="$(mktemp -d)"
+          HOME="$TEST_HOME" ./install.sh
+          HOME="$TEST_HOME" ./install.sh
+          HOME="$TEST_HOME" python3 "$TEST_HOME/.agent-stack/scripts/doctor.py" "$TEST_HOME/.agent-stack"
+          HOME="$TEST_HOME" python3 "$TEST_HOME/.agent-stack/scripts/render-status.py" --stack-dir "$TEST_HOME/.agent-stack" --workspace "$TEST_HOME/.agent-stack" --out "$TEST_HOME/status.html"
+          test -s "$TEST_HOME/status.html"
+          HOME="$TEST_HOME" "$TEST_HOME/.agent-stack/uninstall.sh"
+          rm -rf "$TEST_HOME"
+
+      - name: Clone upstream pstack and test Windows install / doctor / uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          git clone --depth 1 https://github.com/backnotprop/pstack.git upstream-pstack
+          $TestHome = Join-Path $env:RUNNER_TEMP "estack-test-home"
+          New-Item -ItemType Directory -Force -Path $TestHome | Out-Null
+          $env:HOME = $TestHome
+          $env:USERPROFILE = $TestHome
+          $env:AGENT_STACK_DIR = Join-Path $TestHome ".agent-stack"
+          & .\install.ps1
+          & .\install.ps1
+          python "$env:AGENT_STACK_DIR\scripts\doctor.py" "$env:AGENT_STACK_DIR"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python "$env:AGENT_STACK_DIR\scripts\render-status.py" --stack-dir "$env:AGENT_STACK_DIR" --workspace "$env:AGENT_STACK_DIR" --out (Join-Path $TestHome "status.html")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path (Join-Path $TestHome "status.html"))) { throw "status.html not created" }
+          & "$env:AGENT_STACK_DIR\uninstall.ps1"

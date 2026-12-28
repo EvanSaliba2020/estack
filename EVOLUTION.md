@@ -4,6 +4,24 @@ Tracks dated architectural upgrades, pruned rules, and trends evaluated via `mod
 
 ---
 
+## 2026-12-28 (Radar Pass 1) — T3 UI Integration, Context7 MCP, 3-OS CI & `RULES.md` Prune
+
+### Adopted
+- **Context7 stateless remote MCP (`https://mcp.context7.com/mcp`) in T3 Code**: Live library/framework documentation shared across Antigravity, Claude Code, and Codex aligned with the `2026-07-28` stateless MCP spec.
+- **Native T3 Code UI integration**: Published `estack` theme + multi-agent sidebar row layout, pinned `estack` T3 project with 1-click toolbar buttons (`Stack Doctor`, `Sync Models`, `Update pstack`), `conventional_commits` default, and interactive animated `estack-status` dashboard (`scripts/render-status.py`).
+- **Flat-delegation guardrail in `t3-pstack-adapter.md`**: Tracks Antigravity's Dec 2026 local subagent nesting limit (depth 5) by keeping delegation flat (`orchestrator` to specialist worker).
+- **3-OS GitHub Actions CI (`ubuntu-latest`, `macos-latest`, `windows-latest`) + `uninstall.sh` / `uninstall.ps1` + `scripts/doctor.py`**: Verifies install, idempotency, safety hooks, policy guards, dashboard generation, and clean uninstall on real Linux, macOS, and Windows runners.
+
+### Pruned
+- **Trimmed `RULES.md` from 50 lines to 28 lines**: Removed duplicate role descriptions and failover prose already maintained in auto-generated `ACTIVE-ROLES.md` and `t3-pstack-adapter.md`, reducing always-on per-turn token overhead and removing remaining em dashes.
+
+### Passed
+- **Claude Code MCP Skills (v2.1.353)**: Plain `SKILL.md` directories already work natively across all 3 tools with zero server overhead.
+- **64-way Claude subagent fan-out**: T3 Code batch ceiling + `systems_wingman` worktrees are already safer for quota.
+- **Upstream `pstack` mirror commit `d15665c`**: Timestamp-only sync commit, no skill or playbook changes.
+
+---
+
 ## 2026-12-28 — v2.0: Always-On Control Plane + Self-Evolving Radar
 
 ### Adopted

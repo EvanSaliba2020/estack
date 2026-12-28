@@ -50,7 +50,7 @@ $NormScriptDir = (Resolve-Path $ScriptDir).Path.TrimEnd('\', '/')
 $NormStackDir = (Resolve-Path $StackDir).Path.TrimEnd('\', '/')
 
 if ($NormScriptDir -ne $NormStackDir) {
-    foreach ($f in @(".gitignore", "LICENSE", "EVOLUTION.md", "models.json", "RULES.md", "t3-pstack-adapter.md", "README.md", "install.sh", "update-pstack.sh", "install.ps1", "update-pstack.ps1")) {
+    foreach ($f in @(".gitignore", "LICENSE", "EVOLUTION.md", "models.json", "RULES.md", "t3-pstack-adapter.md", "README.md", "install.sh", "update-pstack.sh", "uninstall.sh", "install.ps1", "update-pstack.ps1", "uninstall.ps1")) {
         $src = Join-Path $ScriptDir $f
         if (Test-Path $src) { Copy-Item -Force $src (Join-Path $StackDir $f) }
     }

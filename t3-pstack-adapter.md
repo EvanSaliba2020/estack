@@ -18,6 +18,7 @@ Never rely on hardcoded model IDs. Always read `~/.agent-stack/ACTIVE-ROLES.md` 
 | **Cross-vendor specialist worker** (`backend_systems`, `systems_wingman`, `ui_visual`, `review_audit`) | **`delegate_task`** with `mode: "async"` and explicit `target` (`providerInstanceId`, `model`, `options`) from `ACTIVE-ROLES.md`. |
 | `environment: "cloud"` or parallel candidate needing an isolated checkout (`arena`, `interrogate`, `swarm`, parallel `feature`/`refactoring`) | **`delegate_task`** with `isolation: "worktree"`. Never create worktrees manually in the shell. |
 | `poteto-agent` kickoff | Keep `pstack`'s required first lines in the brief: `Read ~/.agent-stack/upstream-pstack/skills/poteto-mode/worker.md before anything else.` and (for `poteto-agent` roles) `Read ~/.agent-stack/upstream-pstack/skills/poteto-mode/SKILL.md in full, including its Principles section, before any work.` |
+| Flat delegation depth | Keep delegation flat (`orchestrator` to specialist worker, no nested worker-to-worker chains). Antigravity local CLI/desktop caps subagent nesting at depth 5, and delegated T3 children should do their assigned work directly. |
 | Follow-up with a reviewer or continuing a delegate's thread | Fresh `delegate_task` by default (matching `pstack` and T3 Code); use `t3_thread_send` only when the user wants ongoing dialogue with the same reviewer. |
 | `pstack-models.md` lookup | `~/.claude/rules/pstack-models.md` (Claude Code) or `~/.agents/pstack-models.md` (Antigravity / Codex) — both symlink to `~/.agent-stack/pstack-models.md`. |
 
