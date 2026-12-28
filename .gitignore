@@ -1,0 +1,5 @@
+# Cloned/updated separately via ./update-pstack.sh from https://github.com/backnotprop/pstack
+upstream-pstack/
+
+.DS_Store
+*.bak.*

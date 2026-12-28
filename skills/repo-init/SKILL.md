@@ -1,0 +1,40 @@
+---
+name: repo-init
+description: >-
+  Bootstrap any new or existing full-stack or game-dev repository with a single
+  canonical local AGENTS.md read natively by Claude Code, Antigravity (Gemini),
+  and Codex, including engine-aware verification commands and optional per-repo
+  verification skills or hooks. Use when starting a new project or onboarding an
+  existing repo into the global dev stack.
+---
+
+# Repo Bootstrap (`repo-init`)
+
+Create a single concise, accurate repo-local `AGENTS.md` shared by **Claude Code**, **Antigravity (Gemini)**, and **Codex**.
+
+## Steps
+
+1. **Inspect the repository** (read-only first):
+   - Check top-level files (`package.json`, `pnpm-lock.yaml`/`bun.lock`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `project.godot`, `*.csproj`/`Assets/`, `Makefile`, `docker-compose*`, `.github/workflows/*`).
+   - Classify the repo: **full-stack**, **game dev**, or **hybrid**.
+   - Detect exact runnable commands for: `dev`, `build`, `typecheck`, `lint`, `test` (unit/integration/E2E), and DB migrations if present.
+   - **Game-dev detection**: check for web engines (`three`, `phaser`, `pixi.js`, `babylonjs`, `kaplay`/`kaboom`, Canvas/WebGL), Godot (`project.godot` → `godot --headless --quit` / GUT/GdUnit), Bevy/Rust (`Cargo.toml` → `cargo test` / `cargo clippy`), or Unity (`*.csproj` / `ProjectSettings/`). Note how simulation/state can be tested headlessly and how a playable build runs.
+   - Check if `AGENTS.md`, `GEMINI.md`, or `CLAUDE.md` already exist; preserve existing project-specific wisdom when merging.
+
+2. **Write `AGENTS.md` at the repo root** (keep under ~120 lines):
+   - **Overview**: 2–3 sentences on what the project is and its runtime stack.
+   - **Directory Map**: Key folders (backend/API, frontend/UI, shared types, game simulation vs. render/assets, tests).
+   - **Commands**: Exact copy-pasteable commands for dev server, build, typecheck, lint, test, migrations, and (for games) headless simulation tests or playable build launch.
+   - **Architecture & Boundaries**: Data flow, state management, auth model, or game loop / fixed-timestep / scene structure.
+   - **Verification & Playtest Path**: How agents prove changes work (API/DB tests, T3 `preview_*` browser checks for web apps & web games, or headless sim ticks for native engines).
+   - **Repo-Specific Invariants**: Non-obvious gotchas, forbidden patterns, or performance/frame-budget constraints.
+
+3. **Handle `CLAUDE.md` only if one already exists**:
+   - **New repos / no `CLAUDE.md`**: Do **not** create `CLAUDE.md`. Claude Code reads `AGENTS.md` natively when no `CLAUDE.md` is present.
+   - **Existing `CLAUDE.md`**: Because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` when both exist, either consolidate its contents into `AGENTS.md` (if safe to remove `CLAUDE.md`) or add `@AGENTS.md` to the top of `CLAUDE.md`.
+
+4. **Verify & Offer Next-Level Tooling**:
+   - Run the cheapest read-only check (e.g., `typecheck` or `lint`) to confirm documented commands work.
+   - Offer (once, concisely) two optional repo-local upgrades if missing:
+     1. Running `pstack`'s `create-verification-skill` to teach agents how to drive this specific app or game end-to-end.
+     2. Adding a fast repo-local post-edit format/typecheck hook if the repo has a standard formatter (`biome`, `prettier`, `ruff`, `rustfmt`).
