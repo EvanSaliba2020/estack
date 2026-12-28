@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Works%20With-Antigravity%20%C2%B7%20Claude%20Code%20%C2%B7%20Codex-6366f1?style=flat-square" alt="Antigravity, Claude Code, Codex" />
   <img src="https://img.shields.io/badge/Built%20For-T3%20Code-60a5fa?style=flat-square" alt="T3 Code" />
   <a href="https://github.com/backnotprop/pstack"><img src="https://img.shields.io/badge/Powered%20by-verbatim%20pstack-a78bfa?style=flat-square" alt="Built on pstack" /></a>
-  <img src="https://img.shields.io/badge/Platform-macOS%20%C2%B7%20Linux-475569?style=flat-square" alt="macOS and Linux" />
+  <img src="https://img.shields.io/badge/Platform-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-475569?style=flat-square" alt="macOS, Linux, and Windows" />
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@
 Let's be completely transparent about what you need—and how to use `estack` even if you only have **one or two** AI subscriptions.
 
 ### Basic Setup
-- **macOS or Linux** with `git` and `python3` (already installed on most machines)
+- **macOS, Linux, or Windows** (native PowerShell or WSL2) with `git` and `python3` / `python`
 - **[T3 Code](https://t3.codes)** (recommended control plane that lets different AI providers collaborate in one thread—standalone Claude Code, Antigravity, or Codex CLIs also work)
 
 ### Recommended Full Setup (Best Experience)
@@ -76,15 +76,22 @@ Let's be completely transparent about what you need—and how to use `estack` ev
 
 ## 🚀 Quick Start (2 Commands)
 
-Nothing gets installed as a background service—this just places plain Markdown playbooks, a tiny safety script, and symlinks into `~/.agent-stack/` so every repo you open automatically gets the stack:
+Nothing gets installed as a background service—this just places plain Markdown playbooks, a tiny cross-platform safety script, and links into `~/.agent-stack/` so every repo you open automatically gets the stack.
 
+**macOS / Linux / WSL2:**
 ```bash
 git clone https://github.com/EvanSaliba2020/estack.git ~/.agent-stack
 ~/.agent-stack/update-pstack.sh
 ```
 
+**Windows (PowerShell):**
+```powershell
+git clone https://github.com/EvanSaliba2020/estack.git "$HOME\.agent-stack"
+powershell -ExecutionPolicy Bypass -File "$HOME\.agent-stack\update-pstack.ps1"
+```
+
 > [!NOTE]
-> **Safe & reversible:** If you already have existing `~/.claude/CLAUDE.md`, `~/.gemini/config/`, or `~/.codex/` configs, `install.sh` makes a timestamped `.bak` backup first and appends safely instead of overwriting your files.
+> **Safe & reversible on every OS:** Existing `~/.claude/CLAUDE.md`, `~/.gemini/config/`, or `~/.codex/` configs are backed up with a timestamped `.bak` suffix before any edit. On Windows, skill folders use **directory junctions** (no Admin or Developer Mode required); if Windows blocks single-file symlinks, `install.ps1` falls back cleanly to copies (just re-run `install.ps1` after editing `RULES.md` or `models.json`, or enable Windows Developer Mode for live symlinks).
 
 ---
 
@@ -161,7 +168,7 @@ Never used a multi-agent workflow before? Here is literally all you need to try 
 | **Pick up after a restart or provider outage** | *"Resume from `.agents/handoff.md`."* |
 | **Check if newer models beat your current ones** | *"Run `model-refresh`."* |
 | **Check for new AI dev trends & prune old rules** | *"Run `stack-radar`."* |
-| **Pull the latest upstream `pstack` updates** | Run `~/.agent-stack/update-pstack.sh` in your terminal |
+| **Pull the latest upstream `pstack` updates** | Run `~/.agent-stack/update-pstack.sh` *(macOS/Linux)* or `~\.agent-stack\update-pstack.ps1` *(Windows)* |
 
 ---
 
@@ -219,8 +226,8 @@ Click any section below to inspect the exact role table, failover chains, reposi
 │   ├── ui-ux/                  # Frontend craft, design systems & T3 browser verification
 │   └── deep-audit/             # Security, performance, a11y & architecture audits with charts
 ├── upstream-pstack/            # Verbatim MIT backnotprop/pstack (gitignored; synced via update-pstack.sh)
-├── install.sh                  # Non-destructive, idempotent 3-harness installer
-└── update-pstack.sh            # Fast-forwards upstream pstack & re-links skills
+├── install.sh / install.ps1    # Non-destructive, idempotent 3-harness installers (macOS/Linux + Windows)
+└── update-pstack.sh / .ps1     # Fast-forwards upstream pstack & re-links skills
 ```
 
 </details>

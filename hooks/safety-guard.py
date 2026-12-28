@@ -41,6 +41,14 @@ BLOCKED_PATTERNS = [
         re.compile(r"(?:^|[;&|]\s*)mkfs\b|(?:^|[;&|]\s*)dd\b[^\n;|&]*\bof=/dev/", re.IGNORECASE),
         "Blocked raw disk/filesystem write command.",
     ),
+    (
+        re.compile(
+            r"(?:^|[;&|]\s*)(?:Remove-Item|ri|del|rd)\b[^\n;|&]*(?:-Recurse|-r\b)[^\n;|&]*(?:[A-Za-z]:\\(?:\*|\s|$)|~(?:/|\\|\s|$)|\$HOME(?:/|\\|\s|$)|\$env:USERPROFILE(?:/|\\|\s|$))"
+            r"|(?:^|[;&|]\s*)Format-Volume\b",
+            re.IGNORECASE,
+        ),
+        "Blocked destructive Windows recursive delete or disk format command.",
+    ),
 ]
 
 
