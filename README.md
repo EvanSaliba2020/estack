@@ -149,6 +149,7 @@ If you are new to AI coding agents, follow these 5 steps in a fresh folder:
 
 | Goal | What to type in your main thread |
 | :--- | :--- |
+| View live provider health, active roles, and handoff status | `Run estack-status` |
 | Start a new project from scratch | `Run new-project to scaffold <your app idea>` |
 | Onboard an existing repository | `Run repo-init to bootstrap this repo` |
 | Build a feature, fix a bug, refactor, or prototype | `/pstack:poteto-mode <your goal>` (or `/poteto-mode` in Claude Code) |
@@ -158,6 +159,7 @@ If you are new to AI coding agents, follow these 5 steps in a fresh folder:
 | Resume after a restart or provider outage | `Resume from .agents/handoff.md` |
 | Check if newer models beat your current roster | `Run model-refresh` |
 | Check for new workflow trends and prune old rules | `Run stack-radar` |
+| Verify your local installation | Run `python3 ~/.agent-stack/scripts/doctor.py` |
 | Pull upstream `pstack` updates | Run `~/.agent-stack/update-pstack.sh` (macOS/Linux) or `~\.agent-stack\update-pstack.ps1` (Windows) |
 
 ---
@@ -206,12 +208,14 @@ After 2 failed attempts on the same bug, the orchestrator sends a fresh root-cau
 ├── t3-pstack-adapter.md        # T3 Code tool mappings (delegate_task, worktrees, preview_*, PRs)
 ├── EVOLUTION.md                # Dated log of upgrades, pruned rules, and skipped trends
 ├── scripts/sync-models.py      # Validates policy rules and regenerates roster files
+├── scripts/doctor.py           # 1-command local health check across all 3 tools
 ├── hooks/safety-guard.py       # PreToolUse safety guard for Antigravity, Claude Code, and Codex
 ├── skills/
+│   ├── estack-status/          # Renders a live inline T3 Code status dashboard
 │   ├── model-refresh/          # Benchmarks new models and updates models.json
 │   ├── stack-radar/            # Checks upstream pstack, tool releases, and workflow trends
-│   ├── new-project/            # Scaffolds a new repo with strict tooling and AGENTS.md
-│   ├── repo-init/              # Creates a single AGENTS.md for an existing repo
+│   ├── new-project/            # Scaffolds a new repo with strict tooling, AGENTS.md, and T3 project scripts
+│   ├── repo-init/              # Creates a single AGENTS.md and wires T3 project scripts for an existing repo
 │   ├── ui-ux/                  # Frontend layout, accessibility, and browser verification
 │   └── deep-audit/             # Security, performance, accessibility, and architecture audits
 ├── upstream-pstack/            # Verbatim MIT backnotprop/pstack (gitignored; cloned on install)

@@ -43,11 +43,14 @@ When the project has a web UI or game visual layer:
   - **Game dev**: Wire clean initial HUD/start overlay and, if helpful, generate 1–2 crisp placeholder sprites/icons via `image-generator`.
   - If web-based and browser checks are appropriate, verify the running app renders cleanly with zero console errors via T3's `preview_*` tools.
 
-## Stage 4: Prove It Works, Checkpoint & Land Commit #1 (`orchestrator`)
+## Stage 4: Prove It Works, Wire T3 Project & Land Commit #1 (`orchestrator`)
 
 1. Run the full verification suite documented in `AGENTS.md` (`typecheck`, `lint`, `test`, `build`) and record observed results.
-2. Create a clean initial commit (e.g., `chore: scaffold <project> walking skeleton`) and write the initial `.agents/handoff.md` checkpoint.
-3. Offer once:
+2. **T3 Code project wiring (when running inside T3 Code):** Check `t3_project_list` for the current repo. If registered (or after creating it), call `t3_project_update` to set:
+   - `defaultModelSelection` to the active `orchestrator` primary model from `~/.agent-stack/models.json` (e.g., `antigravity` / `gemini-4-neon` with `thought_level: "medium"`).
+   - 1-click toolbar `scripts` for `dev` (`play`), `test` (`test`), `lint` (`lint`), `build` (`build`), plus a dependency-install setup script with `runOnWorktreeCreate: true` so delegated worktrees boot ready to test.
+3. Create a clean initial commit (e.g., `chore: scaffold <project> walking skeleton`) and write the initial `.agents/handoff.md` checkpoint.
+4. Offer once:
    - Running `pstack`'s `create-verification-skill` to lock in an end-to-end app verification skill.
    - Adding a fast repo-local post-edit format/typecheck hook.
-4. Hand back a concise summary so subsequent features flow straight into `/poteto-mode`.
+5. Hand back a concise summary so subsequent features flow straight into `/poteto-mode`.

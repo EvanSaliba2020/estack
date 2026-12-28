@@ -41,9 +41,10 @@ Call `orchestrator_capabilities` once per thread before delegating to confirm ac
 
 ## 5. Personal Overlay Skills (Alongside `pstack`)
 
+- `estack-status`: Render a live inline T3 Code dashboard showing provider health, the active 5-role roster, and `.agents/handoff.md` progress.
 - `model-refresh`: Research newly released frontier models across providers, compare Pareto effort curves, and update `models.json`.
 - `stack-radar`: Audit upstream `pstack`, harness releases, and emerging agentic trends; triage into Adopt / Test via `/eval` / Prune / Pass and log in `EVOLUTION.md`.
-- `new-project`: Scaffold a brand-new repo from scratch into a verified walking skeleton with `AGENTS.md`.
-- `repo-init`: Bootstrap an existing repo with a single canonical `AGENTS.md` (and gitignore `.agents/handoff.md`).
+- `new-project`: Scaffold a brand-new repo from scratch into a verified walking skeleton with `AGENTS.md` and T3 project scripts/default model.
+- `repo-init`: Bootstrap an existing repo with a single canonical `AGENTS.md`, gitignore `.agents/handoff.md`, and wire T3 project scripts/default model.
 - `ui-ux`: Frontend craft, design systems, T3 shared browser checks (`preview_*`), and visual/HUD polish for `ui_visual`.
 - `deep-audit`: Deep security, performance, a11y, or architecture audit for `review_audit` (with interactive `html_preview` charts).

@@ -56,6 +56,7 @@ if ($NormScriptDir -ne $NormStackDir) {
     }
     Copy-Item -Force (Join-Path $ScriptDir "hooks\safety-guard.py") (Join-Path $StackDir "hooks\safety-guard.py")
     Copy-Item -Force (Join-Path $ScriptDir "scripts\sync-models.py") (Join-Path $StackDir "scripts\sync-models.py")
+    Copy-Item -Force (Join-Path $ScriptDir "scripts\doctor.py") (Join-Path $StackDir "scripts\doctor.py")
     if (Test-Path (Join-Path $ScriptDir "assets")) {
         Copy-Item -Recurse -Force (Join-Path $ScriptDir "assets\*") (Join-Path $StackDir "assets\")
     }

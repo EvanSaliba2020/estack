@@ -34,8 +34,9 @@ Create a single concise, accurate repo-local `AGENTS.md` shared by **Claude Code
    - **New repos / no `CLAUDE.md`**: Do **not** create `CLAUDE.md`. Claude Code reads `AGENTS.md` natively when no `CLAUDE.md` is present.
    - **Existing `CLAUDE.md`**: Because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` when both exist, either consolidate its contents into `AGENTS.md` (if safe to remove `CLAUDE.md`) or add `@AGENTS.md` to the top of `CLAUDE.md`.
 
-4. **Verify & Offer Next-Level Tooling**:
+4. **Verify, Wire T3 Project & Offer Next-Level Tooling**:
    - Run the cheapest read-only check (e.g., `typecheck` or `lint`) to confirm documented commands work.
+   - **T3 Code project wiring (when running inside T3 Code):** Check `t3_project_list` for the current repo; if found, offer or update via `t3_project_update` to set `defaultModelSelection` to the active `orchestrator` (`~/.agent-stack/models.json`) and register 1-click toolbar `scripts` (`dev`, `test`, `lint`, `build`, plus `runOnWorktreeCreate: true` for dependency install).
    - Offer (once, concisely) two optional repo-local upgrades if missing:
      1. Running `pstack`'s `create-verification-skill` to teach agents how to drive this specific app or game end-to-end.
      2. Adding a fast repo-local post-edit format/typecheck hook if the repo has a standard formatter (`biome`, `prettier`, `ruff`, `rustfmt`).
