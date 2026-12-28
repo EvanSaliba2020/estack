@@ -10,24 +10,24 @@ description: >-
 
 # Live `estack` Dashboard (`estack-status`)
 
-Render a clean, theme-aware status dashboard inline in the current T3 Code thread using `html_preview` and `html_render`.
+Generate and render an animated, interactive inline dashboard inside T3 Code using `~/.agent-stack/scripts/render-status.py`, `html_preview`, and `html_render`.
 
 ## Steps
 
-1. **Gather live state** (parallel reads):
-   - Call `orchestrator_capabilities` (only if not already called in this thread, or with `refresh: true` if the user asks to refresh provider health).
-   - Read `~/.agent-stack/models.json`.
-   - Read `~/.agent-stack/EVOLUTION.md` (top ~40 lines for the latest dated upgrade).
-   - Check if `.agents/handoff.md` exists in the current workspace and read it if present.
+1. **Check live providers:**
+   - Use `orchestrator_capabilities` (already called in this thread, or call with `refresh: true` if the user asks to refresh provider health) to build the JSON array of `{id, name, live}` for `antigravity`, `claudeAgent`, and `codex` (where `live` is `canRunChildTask === true`).
 
-2. **Build a self-contained HTML dashboard** following T3 Code's `html_render` theme rules:
-   - Use `:root` theme CSS variables (`--foreground`, `--muted-foreground`, `--card`, `--border`, `--accent`, `--success`, `--warning`, `--destructive`, `--radius`, `--font-sans`, `--font-mono`). No outer background color, no `vh` or `height: 100%`.
-   - Include 3 crisp sections:
-     1. **Provider Health Strip:** Status pill for each configured provider (`antigravity`, `claudeAgent`, `codex`) showing active / unauthenticated / disabled and runnable model count.
-     2. **Active 5-Role Roster Table:** `orchestrator`, `backend_systems`, `systems_wingman`, `ui_visual`, and `review_audit` with primary model, default/hard effort, context caps, and next live failover target.
-     3. **Current Project Checkpoint (`.agents/handoff.md`):** Show goal, completed phases, and next exact step if present (or a concise 1-line note if no checkpoint exists yet in this folder).
+2. **Generate the interactive HTML dashboard:**
+   - Run `~/.agent-stack/scripts/render-status.py`:
+     ```bash
+     python3 ~/.agent-stack/scripts/render-status.py \
+       --workspace "$(pwd)" \
+       --providers '[{"id":"antigravity","name":"Antigravity","live":true},{"id":"claudeAgent","name":"Claude Code","live":true},{"id":"codex","name":"Codex","live":true}]' \
+       --out /tmp/estack-status.html
+     ```
+     *(Replace each `live` boolean with the real `canRunChildTask` status from step 1.)*
 
-3. **Preview and render inline**:
-   - Call `html_preview` to verify layout and capture exact `contentHeight`.
-   - Call `html_render` with that exact `height` and title `"estack Live Status"`.
-   - Keep the text reply below the dashboard to 1–2 lines (never restate the whole dashboard).
+3. **Preview and render inline:**
+   - Call `html_preview({ path: "/tmp/estack-status.html" })` to verify layout and capture exact `contentHeight`.
+   - Call `html_render({ path: "/tmp/estack-status.html", title: "estack Live Status", height: <contentHeight> })`.
+   - Keep any text below the dashboard to 1–2 short lines (do not restate the card).

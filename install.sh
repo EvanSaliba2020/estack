@@ -20,10 +20,11 @@ if [[ "$SCRIPT_DIR" != "$STACK_DIR" ]]; then
   cp "$SCRIPT_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/safety-guard.py"
   cp "$SCRIPT_DIR/scripts/sync-models.py" "$STACK_DIR/scripts/sync-models.py"
   cp "$SCRIPT_DIR/scripts/doctor.py" "$STACK_DIR/scripts/doctor.py"
+  cp "$SCRIPT_DIR/scripts/render-status.py" "$STACK_DIR/scripts/render-status.py"
   if [[ -d "$SCRIPT_DIR/assets" ]]; then
     cp -R "$SCRIPT_DIR/assets/." "$STACK_DIR/assets/"
   fi
-  chmod +x "$STACK_DIR/install.sh" "$STACK_DIR/update-pstack.sh" "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/scripts/sync-models.py" "$STACK_DIR/scripts/doctor.py"
+  chmod +x "$STACK_DIR/install.sh" "$STACK_DIR/update-pstack.sh" "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/scripts/sync-models.py" "$STACK_DIR/scripts/doctor.py" "$STACK_DIR/scripts/render-status.py"
 
   # Mirror overlay skills cleanly (removing renamed/removed overlay skills)
   rm -rf "$STACK_DIR/skills"
