@@ -4,14 +4,6 @@ Tracks dated architectural upgrades, pruned rules, and trends evaluated via `mod
 
 ---
 
-## 2026-12-28 (Trial) - Test Orchestrator (Neon) as Default Control Plane
-
-### Testing
-- **Promoted `antigravity/gemini-pro-orchestrator-neon` (Orchestrator (Neon)) to `orchestrator.primary`** in `models.json` and pinned T3 `estack` project default (with standalone `antigravity/gemini-4-neon` moved to `orchestrator.fallbacks[0]`).
-  - *Why*: Pairs Gemini Neon as planner with Gemini Helium as executor inside a single turn, reducing Neon quota burn and speeding up routine searches/edits/checks while keeping standalone `gemini-4-neon` on `ui_visual` and `review_audit`.
-
----
-
 ## 2026-12-28 (Radar Pass 1) — T3 UI Integration, Context7 MCP, 3-OS CI & `RULES.md` Prune
 
 ### Adopted
