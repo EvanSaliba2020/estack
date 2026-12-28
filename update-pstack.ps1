@@ -2,7 +2,8 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$StackDir = if ($env:AGENT_STACK_DIR) { $env:AGENT_STACK_DIR } else { Join-Path $HOME ".agent-stack" }
+$UserHome = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { $HOME }
+$StackDir = if ($env:AGENT_STACK_DIR) { $env:AGENT_STACK_DIR } else { Join-Path $UserHome ".agent-stack" }
 $UpstreamDir = Join-Path $StackDir "upstream-pstack"
 $PstackRepo = "https://github.com/backnotprop/pstack.git"
 

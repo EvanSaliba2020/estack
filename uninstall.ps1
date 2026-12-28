@@ -2,11 +2,12 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$StackDir = if ($env:AGENT_STACK_DIR) { $env:AGENT_STACK_DIR } else { Join-Path $HOME ".agent-stack" }
-$AgentsSharedDir = Join-Path $HOME ".agents"
-$GeminiConfigDir = Join-Path $HOME ".gemini\config"
-$ClaudeDir = Join-Path $HOME ".claude"
-$CodexDir = Join-Path $HOME ".codex"
+$UserHome = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { $HOME }
+$StackDir = if ($env:AGENT_STACK_DIR) { $env:AGENT_STACK_DIR } else { Join-Path $UserHome ".agent-stack" }
+$AgentsSharedDir = Join-Path $UserHome ".agents"
+$GeminiConfigDir = Join-Path $UserHome ".gemini\config"
+$ClaudeDir = Join-Path $UserHome ".claude"
+$CodexDir = Join-Path $UserHome ".codex"
 
 $PythonCmd = $null
 $PythonArgsPrefix = @()
