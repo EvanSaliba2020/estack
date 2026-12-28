@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="estack — Multi-Model Agentic Dev Stack for T3 Code">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1020" />
+      <stop offset="55%" stop-color="#11182c" />
+      <stop offset="100%" stop-color="#0d1526" />
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60a5fa" />
+      <stop offset="50%" stop-color="#a78bfa" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0" />
+      <stop offset="25%" stop-color="#60a5fa" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#a78bfa" stop-opacity="0.95" />
+      <stop offset="75%" stop-color="#34d399" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="glowLeft" cx="20%" cy="30%" r="45%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowRight" cx="82%" cy="68%" r="42%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Base container -->
+  <rect width="1200" height="320" rx="20" fill="url(#bg)" />
+  <rect width="1200" height="320" rx="20" fill="url(#grid)" />
+  <rect width="1200" height="320" rx="20" fill="url(#glowLeft)" />
+  <rect width="1200" height="320" rx="20" fill="url(#glowRight)" />
+  <rect x="1" y="1" width="1198" height="318" rx="19" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1.5" />
+
+  <!-- Subtle node-graph decoration on right -->
+  <g transform="translate(810, 48)" opacity="0.92">
+    <!-- Connections -->
+    <path d="M 155 44 C 155 86, 55 86, 55 126" fill="none" stroke="#60a5fa" stroke-opacity="0.55" stroke-width="2" />
+    <path d="M 155 44 L 155 126" fill="none" stroke="#a78bfa" stroke-opacity="0.55" stroke-width="2" />
+    <path d="M 155 44 C 155 86, 255 86, 255 126" fill="none" stroke="#34d399" stroke-opacity="0.55" stroke-width="2" />
+    <path d="M 55 162 C 55 190, 155 186, 155 206" fill="none" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="4 4" />
+    <path d="M 255 162 C 255 190, 155 186, 155 206" fill="none" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="4 4" />
+
+    <!-- Control Plane node -->
+    <rect x="75" y="8" width="160" height="36" rx="10" fill="#172038" stroke="#34d399" stroke-opacity="0.7" stroke-width="1.4" />
+    <circle cx="94" cy="26" r="4.5" fill="#34d399" />
+    <text x="108" y="30" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="600">orchestrator</text>
+
+    <!-- Worker nodes -->
+    <rect x="8" y="126" width="94" height="36" rx="9" fill="#172038" stroke="#a78bfa" stroke-opacity="0.65" stroke-width="1.2" />
+    <text x="55" y="148" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">backend</text>
+
+    <rect x="108" y="126" width="94" height="36" rx="9" fill="#172038" stroke="#60a5fa" stroke-opacity="0.65" stroke-width="1.2" />
+    <text x="155" y="148" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">wingman</text>
+
+    <rect x="208" y="126" width="94" height="36" rx="9" fill="#172038" stroke="#34d399" stroke-opacity="0.65" stroke-width="1.2" />
+    <text x="255" y="148" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">ui · audit</text>
+
+    <!-- Bottom checkpoint pill -->
+    <rect x="82" y="206" width="146" height="28" rx="14" fill="#0f172a" stroke="#64748b" stroke-opacity="0.45" stroke-width="1" />
+    <text x="155" y="224" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">models.json · pstack</text>
+  </g>
+
+  <!-- Left brand block -->
+  <g transform="translate(68, 66)">
+    <!-- Eyebrow badge -->
+    <rect x="0" y="0" width="236" height="28" rx="14" fill="#1e293b" stroke="#60a5fa" stroke-opacity="0.4" stroke-width="1" />
+    <circle cx="16" cy="14" r="4" fill="#34d399" />
+    <text x="29" y="18" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" letter-spacing="0.4">MULTI-MODEL AGENT STACK</text>
+
+    <!-- Title -->
+    <text x="0" y="102" fill="url(#titleGrad)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="72" font-weight="800" letter-spacing="-2">estack</text>
+
+    <!-- Subtitle -->
+    <text x="2" y="142" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="19.5" font-weight="400">
+      Control-plane orchestration, live failover &amp; self-updating model rosters
+    </text>
+    <text x="2" y="168" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="16">
+      Built on verbatim pstack for T3 Code · Claude Code · Antigravity · Codex
+    </text>
+
+    <!-- Feature pills -->
+    <g transform="translate(0, 194)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">
+      <rect x="0" y="0" width="142" height="26" rx="7" fill="#172038" stroke="#a78bfa" stroke-opacity="0.45" />
+      <text x="71" y="17" text-anchor="middle" fill="#c4b5fd">Live Failover</text>
+
+      <rect x="152" y="0" width="150" height="26" rx="7" fill="#172038" stroke="#60a5fa" stroke-opacity="0.45" />
+      <text x="227" y="17" text-anchor="middle" fill="#93c5fd">Pareto Effort</text>
+
+      <rect x="312" y="0" width="166" height="26" rx="7" fill="#172038" stroke="#34d399" stroke-opacity="0.45" />
+      <text x="395" y="17" text-anchor="middle" fill="#6ee7b7">Zero-Token Guard</text>
+    </g>
+  </g>
+
+  <!-- Bottom accent bar -->
+  <rect x="68" y="302" width="1064" height="2.5" rx="1.25" fill="url(#accentLine)" />
+</svg>

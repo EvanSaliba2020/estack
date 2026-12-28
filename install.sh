@@ -12,13 +12,16 @@ TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 echo "Installing global agent stack (verbatim pstack + T3 multi-model overlay) into: $STACK_DIR"
 
 # 1. Sync files into ~/.agent-stack (skip copy if running in-place)
-mkdir -p "$STACK_DIR/skills" "$STACK_DIR/hooks" "$STACK_DIR/scripts"
+mkdir -p "$STACK_DIR/skills" "$STACK_DIR/hooks" "$STACK_DIR/scripts" "$STACK_DIR/assets"
 if [[ "$SCRIPT_DIR" != "$STACK_DIR" ]]; then
   for f in .gitignore LICENSE EVOLUTION.md models.json RULES.md t3-pstack-adapter.md README.md install.sh update-pstack.sh; do
     cp "$SCRIPT_DIR/$f" "$STACK_DIR/$f"
   done
   cp "$SCRIPT_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/safety-guard.py"
   cp "$SCRIPT_DIR/scripts/sync-models.py" "$STACK_DIR/scripts/sync-models.py"
+  if [[ -d "$SCRIPT_DIR/assets" ]]; then
+    cp -R "$SCRIPT_DIR/assets/." "$STACK_DIR/assets/"
+  fi
   chmod +x "$STACK_DIR/install.sh" "$STACK_DIR/update-pstack.sh" "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/scripts/sync-models.py"
 
   # Mirror overlay skills cleanly (removing renamed/removed overlay skills)
