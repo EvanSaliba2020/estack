@@ -25,7 +25,7 @@ Defaults are tuned to the Pareto performance-per-token knee (~40–55% fewer thi
 | :--- | :--- | :--- | :--- |
 | **Lead & Core Systems** | **Claude Opus** (`claudeAgent` / `claude-opus-5-6`) | `medium` features/refactors · `high` hard bugs/perf/arch | Drives `poteto-mode`, architecture, backend APIs, DB/migrations, auth, infra, and core game simulation/systems |
 | **UI/UX, QA, Review & Audits** | **Gemini Neon** (`antigravity` / `gemini-4-neon`) | `medium` UI/prototypes · `high` tests, `interrogate`, `visual-parity`, audits | Frontend UI/UX, `visual-parity`, game HUD & placeholder sprites (`neon-ui-ux`), tests, `interrogate` reviews, `arena` cross-judge, and deep audits (`neon-audit`) |
-| **Systems Wingman, Small-Task Offload & Backup Lead** *(optional)* | **Codex** (`codex` / **GPT-6.3 Astra**) | `medium` small tasks · `high` lead/debug (`<220K` ctx) | Auto-enabled once signed in (`codex login`): receives smaller well-scoped dev tasks from Opus (saving Opus quota), parallel backend/game-systems worktrees, deep debugging, refactors, high-risk 2nd-opinion `interrogate` seats, and #1 backup Lead |
+| **Systems Wingman, Small-Task Offload, Swarm & Backup Lead** | **Codex** (`codex` / `gpt-6.3-astra`) | `medium` small tasks, `swarm`, `arena` · `high` lead, unstick debug, 2nd reviewer (`<220K` ctx) | Receives smaller well-scoped dev tasks & parallel `swarm` worktree sweeps from Opus (saving Opus quota), 3rd `arena` runner, cross-vendor unstick debugger, high-risk 2nd `interrogate` adversary, and #1 backup Lead |
 
 ## Fallback Behavior (Quota & Unavailability)
 
@@ -40,7 +40,7 @@ Authorized ordered fallback ladders are built into `RULES.md` and `t3-pstack-ada
 - `RULES.md` — Global rules loaded by Claude Code, Antigravity, and Codex.
 - `t3-pstack-adapter.md` — Bridges `pstack` to T3 Code's cross-provider `delegate_task`, isolated worktrees, shared browser (`preview_*`), interactive charts (`html_preview`), and PR tools.
 - `pstack-models.md` — Portable `opus` + `gemini-4-neon` role table compatible with both standalone Claude Code and T3 Code.
-- `hooks/safety-guard.py` — Deterministic zero-token `PreToolUse` safety hook (Antigravity + Claude Code) blocking catastrophic shell commands (`rm -rf /|~|..`, force-push to `main`/`master`, `DROP DATABASE`/`SCHEMA`, `curl | sh`, raw disk writes).
+- `hooks/safety-guard.py` — Deterministic zero-token `PreToolUse` safety hook wired across **all 3 harnesses** (Antigravity, Claude Code, and Codex) blocking catastrophic shell commands (`rm -rf /|~|..`, force-push to `main`/`master`, `DROP DATABASE`/`SCHEMA`, `curl | sh`, raw disk writes).
 - `skills/` — 4 personal overlay skills complementing `pstack`:
   - `new-project` — Scaffolds a brand-new full-stack, game-dev, or hybrid repo from scratch into a verified walking skeleton with `AGENTS.md`.
   - `repo-init` — Creates a single canonical `AGENTS.md` for an existing repo with full-stack & game-engine verification detection.

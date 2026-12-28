@@ -267,6 +267,57 @@ fi
 link_skill_tree "Codex" "$STACK_DIR/upstream-pstack/skills" "$CODEX_DIR/skills"
 link_skill_tree "Codex" "$STACK_DIR/skills" "$CODEX_DIR/skills"
 
+# Register safety-guard PreToolUse hook in ~/.codex/hooks.json
+CODEX_HOOKS_JSON="$CODEX_DIR/hooks.json"
+python3 - "$CODEX_HOOKS_JSON" "$STACK_DIR/hooks/safety-guard.py" "$TIMESTAMP" <<'PY'
+import json
+import os
+import shutil
+import sys
+
+hooks_path, guard_script, ts = sys.argv[1], sys.argv[2], sys.argv[3]
+data = {}
+existed = os.path.exists(hooks_path)
+if existed:
+    with open(hooks_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+cmd_str = f"python3 {guard_script}"
+hooks = data.setdefault("hooks", {})
+pre_tool = hooks.setdefault("PreToolUse", [])
+
+already = any(
+    isinstance(entry, dict)
+    and any(
+        isinstance(h, dict) and h.get("command") == cmd_str
+        for h in (entry.get("hooks") or [])
+    )
+    for entry in pre_tool
+)
+
+if not already:
+    if existed:
+        shutil.copy2(hooks_path, f"{hooks_path}.bak.{ts}")
+    pre_tool.append(
+        {
+            "matcher": "^(?:Bash|shell|exec_command)$",
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": cmd_str,
+                    "timeout": 5,
+                }
+            ],
+        }
+    )
+    with open(hooks_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    print(f"  [Codex] Wired safety-guard hook in {hooks_path}")
+else:
+    print(f"  [Codex] {hooks_path} already has safety-guard hook")
+PY
+
 echo ""
 echo "Done! Global agent stack installed at $STACK_DIR"
 echo "  - Verbatim pstack: $STACK_DIR/upstream-pstack"

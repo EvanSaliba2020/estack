@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse safety guard shared by Antigravity and Claude Code.
+"""PreToolUse safety guard shared by Antigravity, Claude Code, and Codex.
 
 Blocks clearly catastrophic shell commands (zero token cost) while leaving
 normal development commands (rm -rf dist/node_modules, feature branch pushes)
@@ -72,11 +72,16 @@ def main() -> int:
             print(json.dumps({"decision": "allow"}))
         return 0
 
-    # Claude Code PreToolUse payload: {"tool_name": "Bash", "tool_input": {"command": "..."}}
+    # Claude Code & Codex PreToolUse payload:
+    # {"tool_name": "Bash"|"shell"|"exec_command", "tool_input": {"command"|"cmd": "..."|[...]}}
     tool_input = payload.get("tool_input")
     if isinstance(tool_input, dict):
-        cmd = tool_input.get("command") or ""
-        reason = check_command(cmd) if isinstance(cmd, str) else None
+        raw_cmd = tool_input.get("command") or tool_input.get("cmd") or ""
+        if isinstance(raw_cmd, list):
+            cmd = " ".join(str(part) for part in raw_cmd)
+        else:
+            cmd = raw_cmd if isinstance(raw_cmd, str) else ""
+        reason = check_command(cmd) if cmd else None
         if reason:
             print(reason, file=sys.stderr)
             return 2
