@@ -9,7 +9,7 @@ description: >-
 
 # Deep Codebase Audit (`deep-audit`)
 
-Executed by the active **`review_audit`** model from `~/.agent-stack/ACTIVE-ROLES.md` (always a different vendor from `lead_systems`). Conduct a thorough, evidence-backed audit of a codebase or subsystem and hand back a prioritized action plan ready for execution.
+Executed by the active **`review_audit`** model from `~/.agent-stack/ACTIVE-ROLES.md` (always a different vendor from `backend_systems`). Conduct a thorough, evidence-backed audit of a codebase or subsystem and hand back a prioritized action plan ready for execution.
 
 ## Scope Selection
 
@@ -32,4 +32,4 @@ Clarify or infer the audit lens (default to **Security + Performance + Reliabili
    - If the audit involves quantitative trends or comparisons (bundle breakdown, query timings, frame-time distributions, issue counts by module), render an interactive chart via `html_preview` + `html_render`.
 4. **Deliver an Actionable Remediation Backlog**:
    - Rank issues **P0 (Critical)** → **P3 (Low)** with impact, effort (`S`/`M`/`L`), exact `file:line`, and recommended fix.
-   - Group fixes into logical slices so **`lead_systems`**, **`systems_wingman`**, and **`ui_visual`** can immediately execute them via `poteto-mode`.
+   - Group fixes into logical slices so **`orchestrator`** can dispatch them cleanly to **`backend_systems`**, **`systems_wingman`**, and **`ui_visual`** via `poteto-mode`.

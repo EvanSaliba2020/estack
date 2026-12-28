@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Generate pstack-models.md and ACTIVE-ROLES.md from models.json.
+"""Generate pstack-models.md and ACTIVE-ROLES.md from models.json (v2).
 
-Single source of truth for estack: update models.json (manually or via the
-`model-refresh` skill), run this script, and every harness picks up the new
-frontier winners and effort tiers with zero manual multi-file editing.
+Single source of truth for estack: update models.json (manually or via
+`model-refresh`), run this script, and every harness picks up the new
+frontier winners, effort tiers, and control-plane/worker-plane split atomically.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
+
+ROLE_ORDER = ("orchestrator", "backend_systems", "systems_wingman", "ui_visual", "review_audit")
 
 
 def fmt_alias(entry: dict, level_key: str = "defaultEffort") -> str:
@@ -24,7 +25,10 @@ def fmt_target(entry: dict, level_key: str = "defaultEffort") -> str:
     effort = entry.get(level_key) or entry["defaultEffort"]
     cap = entry.get("contextSoftCapTokens")
     cap_str = f", `<{cap // 1000}K` ctx" if cap else ""
-    return f"`{entry['provider']}` / `{entry['model']}` (`{entry['optionKey']}: \"{effort}\"`{cap_str})"
+    opt_key = entry.get("optionKey")
+    if opt_key:
+        return f"`{entry['provider']}` / `{entry['model']}` (`{opt_key}: \"{effort}\"`{cap_str})"
+    return f"`{entry['provider']}` / `{entry['model']}`" + (f" (`<{cap // 1000}K` ctx)" if cap else "")
 
 
 def dedupe_preserve(items: list[str]) -> list[str]:
@@ -39,18 +43,17 @@ def dedupe_preserve(items: list[str]) -> list[str]:
 
 def validate_config(cfg: dict) -> None:
     roles = cfg.get("roles") or {}
-    required = ["lead_systems", "systems_wingman", "ui_visual", "review_audit"]
-    for r in required:
+    for r in ROLE_ORDER:
         if r not in roles or "primary" not in roles[r]:
             raise ValueError(f"models.json missing required role or primary entry: {r}")
 
     policy = cfg.get("policy") or {}
     if policy.get("requireCrossVendorReview", True):
-        lead_vendor = roles["lead_systems"]["primary"].get("vendor")
+        backend_vendor = roles["backend_systems"]["primary"].get("vendor")
         rev_vendor = roles["review_audit"]["primary"].get("vendor")
-        if lead_vendor and rev_vendor and lead_vendor == rev_vendor:
+        if backend_vendor and rev_vendor and backend_vendor == rev_vendor:
             raise ValueError(
-                f"Policy violation: lead_systems ({lead_vendor}) and review_audit ({rev_vendor}) "
+                f"Policy violation: backend_systems ({backend_vendor}) and review_audit ({rev_vendor}) "
                 "must use different vendors for independent cross-model review."
             )
 
@@ -66,20 +69,21 @@ def validate_config(cfg: dict) -> None:
 
 def render_pstack_models(cfg: dict) -> str:
     roles = cfg["roles"]
-    lead = roles["lead_systems"]["primary"]
+    orch = roles["orchestrator"]["primary"]
+    backend = roles["backend_systems"]["primary"]
     wingman = roles["systems_wingman"]["primary"]
     ui = roles["ui_visual"]["primary"]
     review = roles["review_audit"]["primary"]
 
     arena_runners = dedupe_preserve([
-        fmt_alias(lead, "defaultEffort"),
+        fmt_alias(backend, "defaultEffort"),
         fmt_alias(wingman, "defaultEffort"),
         fmt_alias(ui, "hardEffort"),
     ])
     cross_judges = dedupe_preserve([
         fmt_alias(review, "defaultEffort"),
         fmt_alias(wingman, "hardEffort"),
-        fmt_alias(lead, "hardEffort"),
+        fmt_alias(backend, "hardEffort"),
     ])
 
     lines = [
@@ -90,11 +94,11 @@ def render_pstack_models(cfg: dict) -> str:
         "# Inside T3 Code, read ~/.agent-stack/t3-pstack-adapter.md and ~/.agent-stack/ACTIVE-ROLES.md: cross-vendor roles MUST run via `delegate_task`.",
         "# defaults: 3",
         "# budget: medium (high)",
-        f"feature, refactoring: {fmt_alias(lead, 'defaultEffort')}",
-        f"bug-fix: {fmt_alias(lead, 'hardEffort')}",
-        f"perf-issue: {fmt_alias(lead, 'hardEffort')}",
-        f"hillclimb: {fmt_alias(lead, 'hardEffort')}",
-        f"judgment and prose: {fmt_alias(lead, 'defaultEffort')}",
+        f"feature, refactoring: {fmt_alias(backend, 'defaultEffort')}",
+        f"bug-fix: {fmt_alias(backend, 'hardEffort')}",
+        f"perf-issue: {fmt_alias(backend, 'hardEffort')}",
+        f"hillclimb: {fmt_alias(backend, 'hardEffort')}",
+        f"judgment and prose: {fmt_alias(orch, 'defaultEffort')}",
         f"arena runners: {', '.join(arena_runners)}",
         f"arena cross-judge pool: {', '.join(cross_judges)}",
         f"swarm workers: {fmt_alias(wingman, 'defaultEffort')}",
@@ -106,11 +110,10 @@ def render_pstack_models(cfg: dict) -> str:
 
 def render_active_roles(cfg: dict) -> str:
     roles = cfg["roles"]
-    lead = roles["lead_systems"]
-    wingman = roles["systems_wingman"]
-    ui = roles["ui_visual"]
     review = roles["review_audit"]
     second_adv = review.get("highRiskSecondAdversary")
+    policy = cfg.get("policy") or {}
+    checkpoint = policy.get("checkpointFile", ".agents/handoff.md")
 
     lines = [
         "# Active Model Roster (`ACTIVE-ROLES.md`)",
@@ -118,13 +121,13 @@ def render_active_roles(cfg: dict) -> str:
         f"> **Auto-generated from `models.json`** (last evaluated: `{cfg.get('lastEvaluated', 'unknown')}`). "
         "Run the `model-refresh` skill whenever new frontier models release, then regenerate via `scripts/sync-models.py`.",
         "",
-        "## Current Role Winners (Default Effort → Hard / Escalate)",
+        "## Control Plane vs. Worker Plane (Default Effort → Hard / Escalate)",
         "",
-        "| Role | Primary Target (Default) | Hard / Complex | Escalate Only | Benchmark Basis |",
+        "| Role | Primary Target (Default) | Hard / Complex | Escalate Only | Benchmark / Rationale |",
         "| :--- | :--- | :--- | :--- | :--- |",
     ]
 
-    for key in ("lead_systems", "systems_wingman", "ui_visual", "review_audit"):
+    for key in ROLE_ORDER:
         r = roles[key]
         p = r["primary"]
         esc = f"`{p['escalateEffort']}`" if p.get("escalateEffort") else "—"
@@ -143,7 +146,7 @@ def render_active_roles(cfg: dict) -> str:
 
     seen_models = set()
     all_entries = []
-    for key in ("lead_systems", "systems_wingman", "ui_visual", "review_audit"):
+    for key in ROLE_ORDER:
         r = roles[key]
         all_entries.append(r["primary"])
         if r.get("highRiskSecondAdversary"):
@@ -155,19 +158,20 @@ def render_active_roles(cfg: dict) -> str:
         if ident in seen_models:
             continue
         seen_models.add(ident)
+        opt_disp = f"`{e['optionKey']}`" if e.get("optionKey") else "*(none)*"
         lines.append(
-            f"| `{e.get('alias') or e['model']}` | `{e['provider']}` | `{e['model']}` | `{e['optionKey']}` |"
+            f"| `{e.get('alias') or e['model']}` | `{e['provider']}` | `{e['model']}` | {opt_disp} |"
         )
 
     lines.extend([
         "",
-        "## Ordered Fallback Ladders (Authorized on Quota / Unavailability)",
+        "## Ordered Live Failover Ladders (Authorized on Quota / Unavailability)",
         "",
         "Always filter through `orchestrator_capabilities` (`canRunChildTask: true`) and announce a fallback in one line.",
         "",
     ])
 
-    for key in ("lead_systems", "systems_wingman", "ui_visual", "review_audit"):
+    for key in ROLE_ORDER:
         r = roles[key]
         chain = [r["primary"]] + (r.get("fallbacks") or [])
         chain_str = " → ".join(
@@ -185,10 +189,11 @@ def render_active_roles(cfg: dict) -> str:
 
     lines.extend([
         "",
-        "## Cross-Vendor Review & Unstick Rules",
+        "## Fault-Tolerance, Review Diversity & Unstick Rules",
         "",
-        "- **Never self-review**: If the active author belongs to the same vendor as `review_audit.primary`, step down `review_audit.fallbacks` to the first available entry from a **different vendor**.",
-        f"- **Unstick rule**: After **{cfg.get('policy', {}).get('unstickAfterFailedAttempts', 2)} failed fix attempts** on the same bug/gate, bounce a fresh root-cause hunt to `systems_wingman` (or `review_audit` if `systems_wingman` is leading) at `hardEffort` before escalating the same model to `xhigh`/`max`.",
+        f"- **Disk checkpoint (`{checkpoint}`)**: Orchestrator updates `{checkpoint}` (gitignored) after every completed phase and before pausing so any fresh thread can resume in 10 seconds.",
+        "- **Never self-review**: If the worker that authored the code belongs to the same vendor as `review_audit.primary`, step down `review_audit.fallbacks` to the first available entry from a **different vendor**.",
+        f"- **Unstick rule**: After **{policy.get('unstickAfterFailedAttempts', 2)} failed fix attempts** on the same bug/gate, bounce a fresh root-cause hunt to `systems_wingman` (or `review_audit` if `systems_wingman` is authoring) at `hardEffort` before escalating the same model to `xhigh`/`max`.",
         "",
     ])
     return "\n".join(lines)

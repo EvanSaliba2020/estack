@@ -29,7 +29,8 @@ Create a single concise, accurate repo-local `AGENTS.md` shared by **Claude Code
    - **Verification & Playtest Path**: How agents prove changes work (API/DB tests, T3 `preview_*` browser checks for web apps & web games, or headless sim ticks for native engines).
    - **Repo-Specific Invariants**: Non-obvious gotchas, forbidden patterns, or performance/frame-budget constraints.
 
-3. **Handle `CLAUDE.md` only if one already exists**:
+3. **Ensure `.agents/handoff.md` is gitignored & handle `CLAUDE.md` only if one already exists**:
+   - Add `.agents/handoff.md` to `.gitignore` (if not already ignored) so local orchestration checkpoints never pollute PRs.
    - **New repos / no `CLAUDE.md`**: Do **not** create `CLAUDE.md`. Claude Code reads `AGENTS.md` natively when no `CLAUDE.md` is present.
    - **Existing `CLAUDE.md`**: Because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` when both exist, either consolidate its contents into `AGENTS.md` (if safe to remove `CLAUDE.md`) or add `@AGENTS.md` to the top of `CLAUDE.md`.
 

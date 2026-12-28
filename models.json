@@ -1,14 +1,73 @@
 {
-  "$schema": "estack-models/v1",
+  "$schema": "estack-models/v2",
   "lastEvaluated": "2026-12-28",
   "policy": {
     "requireCrossVendorReview": true,
     "neverDefaultMaxEffort": true,
-    "unstickAfterFailedAttempts": 2
+    "unstickAfterFailedAttempts": 2,
+    "checkpointFile": ".agents/handoff.md"
   },
   "roles": {
-    "lead_systems": {
-      "label": "Lead & Core/Backend Systems",
+    "orchestrator": {
+      "label": "Always-On Control Plane (Main Thread)",
+      "criteria": "High quota headroom, large context window, low cached-input burn, and strong planning/routing so the main thread never stalls mid-project and catches worker quota failovers live.",
+      "primary": {
+        "provider": "antigravity",
+        "vendor": "google",
+        "model": "gemini-4-neon",
+        "alias": "gemini-4-neon",
+        "optionKey": "thought_level",
+        "defaultEffort": "medium",
+        "hardEffort": "high",
+        "escalateEffort": "xhigh",
+        "notes": "1M context + 95% cached-input discount + high native Gemini quota headroom (or select Orchestrator (Neon) in T3 UI for Neon planner + Helium executor). Keeps Opus/Codex strictly on fresh scoped delegate_task bursts."
+      },
+      "fallbacks": [
+        {
+          "provider": "antigravity",
+          "vendor": "google",
+          "model": "gemini-pro-orchestrator-neon",
+          "alias": "gemini-pro-orchestrator-neon",
+          "optionKey": null,
+          "defaultEffort": "default",
+          "hardEffort": "default",
+          "notes": "Antigravity built-in Neon planner + Helium executor for maximum quota stretch."
+        },
+        {
+          "provider": "antigravity",
+          "vendor": "google",
+          "model": "gemini-helium",
+          "alias": "gemini-helium",
+          "optionKey": "thought_level",
+          "defaultEffort": "high",
+          "hardEffort": "high",
+          "notes": "Ultra-fast, all-plans Gemini fallback for thin coordination."
+        },
+        {
+          "provider": "claudeAgent",
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-6",
+          "alias": "sonnet",
+          "optionKey": "effort",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "notes": "Cross-vendor orchestrator fallback."
+        },
+        {
+          "provider": "codex",
+          "vendor": "openai",
+          "model": "gpt-6.3-astra",
+          "alias": "gpt-6.3-astra",
+          "optionKey": "reasoningEffort",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "contextSoftCapTokens": 220000,
+          "notes": "Codex orchestrator fallback; compact below 220K tokens."
+        }
+      ]
+    },
+    "backend_systems": {
+      "label": "Primary Heavy Backend & Core Systems Coder (Delegated)",
       "criteria": "Top frontier agentic coding (Terminal-Bench, FrontierCode/SWE-bench), architecture, and multi-file reliability at Pareto effort.",
       "primary": {
         "provider": "claudeAgent",
@@ -31,7 +90,7 @@
           "defaultEffort": "medium",
           "hardEffort": "high",
           "contextSoftCapTokens": 220000,
-          "notes": "#1 backup lead; keep input <220K to avoid 2x pricing cliff at 272K."
+          "notes": "#1 live failover when Claude caps out; keep input <220K to avoid 2x pricing cliff at 272K."
         },
         {
           "provider": "antigravity",
@@ -56,8 +115,8 @@
       ]
     },
     "systems_wingman": {
-      "label": "Small-Task Offload, Swarm Sweeps & Unstick Debugger",
-      "criteria": "Best coding performance-per-task from a different vendor than lead_systems for CRUD, refactors, parallel swarm worktrees, and breaking fixation bias.",
+      "label": "Small-Task Offload, Swarm Sweeps & Unstick Debugger (Delegated)",
+      "criteria": "Best coding performance-per-task from a different vendor than backend_systems for CRUD, refactors, parallel swarm worktrees, and breaking fixation bias.",
       "primary": {
         "provider": "codex",
         "vendor": "openai",
@@ -79,7 +138,7 @@
           "optionKey": "effort",
           "defaultEffort": "medium",
           "hardEffort": "high",
-          "notes": "Fast Claude fallback when Codex is unavailable."
+          "notes": "Fast Claude fallback when Codex is unavailable or capped."
         },
         {
           "provider": "antigravity",
@@ -94,7 +153,7 @@
       ]
     },
     "ui_visual": {
-      "label": "UI/UX, Visual Parity & Frontend Craft",
+      "label": "UI/UX, Visual Parity & Frontend Craft (Delegated)",
       "criteria": "Best visual design fidelity, responsive/a11y frontend polish, multimodal inspection, and interactive UX turnaround.",
       "primary": {
         "provider": "antigravity",
@@ -131,8 +190,8 @@
       ]
     },
     "review_audit": {
-      "label": "Adversarial Review, Testing & Deep Audits",
-      "criteria": "Top cross-vendor analytical reasoning & bug-finding distinct from lead_systems vendor.",
+      "label": "Adversarial Review, Testing & Deep Audits (Always Fresh Delegated)",
+      "criteria": "Top cross-vendor analytical reasoning & bug-finding distinct from backend_systems vendor.",
       "primary": {
         "provider": "antigravity",
         "vendor": "google",
@@ -164,7 +223,7 @@
           "defaultEffort": "high",
           "hardEffort": "high",
           "contextSoftCapTokens": 220000,
-          "notes": "Primary cross-vendor reviewer whenever Google/Neon is the author."
+          "notes": "Primary cross-vendor reviewer whenever Google/Neon authored the code."
         },
         {
           "provider": "antigravity",

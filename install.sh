@@ -14,7 +14,7 @@ echo "Installing global agent stack (verbatim pstack + T3 multi-model overlay) i
 # 1. Sync files into ~/.agent-stack (skip copy if running in-place)
 mkdir -p "$STACK_DIR/skills" "$STACK_DIR/hooks" "$STACK_DIR/scripts"
 if [[ "$SCRIPT_DIR" != "$STACK_DIR" ]]; then
-  for f in .gitignore LICENSE models.json RULES.md t3-pstack-adapter.md README.md install.sh update-pstack.sh; do
+  for f in .gitignore LICENSE EVOLUTION.md models.json RULES.md t3-pstack-adapter.md README.md install.sh update-pstack.sh; do
     cp "$SCRIPT_DIR/$f" "$STACK_DIR/$f"
   done
   cp "$SCRIPT_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/safety-guard.py"

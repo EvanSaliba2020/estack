@@ -11,43 +11,43 @@ description: >-
 
 Take an empty or freshly created directory from a short idea to a clean, tested, git-initialized **walking skeleton** ready for `/poteto-mode`.
 
-## Stage 1: Lock Stack & Day-0 Slice (Active `lead_systems`)
+## Stage 1: Lock Stack & Day-0 Slice (`orchestrator`)
 
 1. Check the directory (`ls -la`). If non-empty with an existing codebase, switch to `repo-init` instead.
-2. Read `~/.agent-stack/ACTIVE-ROLES.md` and call `orchestrator_capabilities` once to confirm active providers and apply fallback ladders if needed.
+2. Read `~/.agent-stack/ACTIVE-ROLES.md` and call `orchestrator_capabilities` once to confirm active providers and live failover ladders.
 3. Ask concise questions **only** for missing decisions that materially change the scaffold (skip anything already specified):
    - **Kind**: Full-stack web app, web game, native/engine game, or hybrid.
    - **Preferred stack / engine / DB**: Propose crisp, fast-to-verify defaults if the user has no strong preference.
    - **Day-0 walking skeleton**: The smallest runnable vertical slice (e.g., 1 DB-backed API route + UI view, or 1 playable entity moving in a fixed-timestep loop with HUD).
 
-## Stage 2: Scaffold Clean Architecture (Active `lead_systems`)
+## Stage 2: Scaffold Clean Architecture (Delegate to `backend_systems`, or Active Fallback)
 
-Initialize `git` and create the minimal, idiomatic project structure—avoiding bloated starter templates and speculative abstractions:
+Delegate the core repo scaffold to the active **`backend_systems`** model from `ACTIVE-ROLES.md` (`defaultEffort`, auto-failing over if capped)—or execute directly if the current thread is already running `backend_systems`:
 
 - **Tooling from commit #1**:
-  - `.gitignore`, strict typecheck config (e.g. TypeScript `strict: true`, `cargo clippy`, etc.), linter/formatter, and runnable `dev`, `build`, `typecheck`, `lint`, and `test` scripts.
+  - `.gitignore` (include `.agents/handoff.md` so local orchestration checkpoints never dirty commits), strict typecheck config (e.g. TypeScript `strict: true`, `cargo clippy`), linter/formatter, and runnable `dev`, `build`, `typecheck`, `lint`, and `test` scripts.
 - **Full-stack layout**:
   - Clear boundaries for shared types/contracts, backend/API/DB, frontend/UI, and tests.
   - One working end-to-end health/walking-skeleton slice with a real test.
-- **Game-dev layout**:
+- **Game-dev layout** *(when applicable)*:
   - Strict Day-1 separation between **`sim/`** (pure, deterministic, fixed-timestep simulation/state with zero render/DOM coupling + headless unit tests) and **`render/` + `ui/`** (canvas/engine rendering, input mapping, HUD).
   - Seeded RNG / deterministic tick helper (`step(state, input, dt)`) so agents can always verify mechanics headlessly.
 - **Canonical `AGENTS.md`** (under ~120 lines; do **not** create `CLAUDE.md`):
   - Overview, directory map, exact commands, architecture boundaries, verification/playtest path, and core invariants.
 
-## Stage 3: Initial Visual / Playable Pass (Active `ui_visual`)
+## Stage 3: Initial Visual / Playable Pass (Delegate to `ui_visual`)
 
 When the project has a web UI or game visual layer:
-- Delegate to the active **`ui_visual`** model from `~/.agent-stack/ACTIVE-ROLES.md` (at `defaultEffort`, `role: "implementation"`) following `ui-ux`—or execute directly if the current thread is already running the `ui_visual` model:
+- Delegate to a fresh **`ui_visual`** worker from `ACTIVE-ROLES.md` (`defaultEffort`, `role: "implementation"`) following `ui-ux`:
   - **Full-stack**: Set up clean base design tokens, responsive layout shell, and loading/empty/error primitives.
   - **Game dev**: Wire clean initial HUD/start overlay and, if helpful, generate 1–2 crisp placeholder sprites/icons via `image-generator`.
   - If web-based and browser checks are appropriate, verify the running app renders cleanly with zero console errors via T3's `preview_*` tools.
 
-## Stage 4: Prove It Works & Land Commit #1 (Active `lead_systems`)
+## Stage 4: Prove It Works, Checkpoint & Land Commit #1 (`orchestrator`)
 
 1. Run the full verification suite documented in `AGENTS.md` (`typecheck`, `lint`, `test`, `build`) and record observed results.
-2. Create a clean initial commit (e.g., `chore: scaffold <project> walking skeleton`).
+2. Create a clean initial commit (e.g., `chore: scaffold <project> walking skeleton`) and write the initial `.agents/handoff.md` checkpoint.
 3. Offer once:
-   - Running `pstack`'s `create-verification-skill` to lock in an end-to-end app/game verification skill.
+   - Running `pstack`'s `create-verification-skill` to lock in an end-to-end app verification skill.
    - Adding a fast repo-local post-edit format/typecheck hook.
-4. Hand back a concise summary so subsequent features and mechanics flow straight into `/poteto-mode`.
+4. Hand back a concise summary so subsequent features flow straight into `/poteto-mode`.
