@@ -4,6 +4,16 @@ Tracks dated architectural upgrades, pruned rules, and trends evaluated via `mod
 
 ---
 
+## 2026-12-28 (Feature Pack) - Secret-Leak Guard, Scorecard Telemetry, Opt-In Auto-Verify & Weekly Radar
+
+### Adopted
+- **Secret-leak & commit guard in `hooks/safety-guard.py`**: Blocks staging sensitive files (`.env`, `.env.*` except `.env.example`/`.sample`/`.template`, `*.pem`, `*.key`, SSH keys, `credentials.json`), raw API tokens in shell commands (`ghp_`, `github_pat_`, `sk-ant-`, `sk-proj-`, `AKIA`, `AIza`, `xox*`, PEM private keys), and staged secret diffs on `git commit` across Antigravity, Claude Code, and Codex.
+- **Local model scorecard & failover ledger (`scripts/telemetry.py` + `estack-status` Scorecard tab)**: Appends structured local events (`failover`, `review_catch`, `unstick`, `arena_win`, `task_complete`) into gitignored `~/.agent-stack/telemetry.jsonl`, visualizes 30-day model reliability and recent events in `scripts/render-status.py`, and feeds real-world signals into `model-refresh`.
+- **Opt-in per-repo fast auto-verify hook (`hooks/verify-fast.py` + `scripts/setup-verify-hook.py`)**: Wired globally as a dormant `PostToolUse` hook across Antigravity, Claude Code, and Codex (no-ops in <15ms unless `.agents/verify-fast.json` exists in the repo). Opt in via `repo-init` or `setup-verify-hook.py` to bounce fast typecheck/lint failures directly back to the coding worker.
+- **Weekly autonomous `stack-radar` digest (`scripts/radar-digest.py` + T3 `schedule_task`)**: Pre-flight read-only digest combining `doctor.py`, upstream `pstack` commit deltas, and 30-day telemetry signals, scheduled weekly on Mondays at 09:00 in T3 Code (never auto-applies changes without user approval).
+
+---
+
 ## 2026-12-28 (Radar Pass 1) — T3 UI Integration, Context7 MCP, 3-OS CI & `RULES.md` Prune
 
 ### Adopted

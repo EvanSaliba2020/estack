@@ -61,7 +61,7 @@ def main() -> int:
     all_ok &= check((home / ".codex" / "AGENTS.md").exists(), "Codex AGENTS.md")
     all_ok &= check((home / ".codex" / "hooks.json").is_file(), "Codex safety hook config")
 
-    # 4. Live safety-guard dry run
+    # 4. Live safety-guard & tooling dry run
     guard = stack_dir / "hooks" / "safety-guard.py"
     if guard.is_file():
         p1 = subprocess.run(
@@ -72,15 +72,26 @@ def main() -> int:
         )
         p2 = subprocess.run(
             [sys.executable, str(guard)],
-            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}}),
+            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git add .env"}}),
             text=True,
             capture_output=True,
         )
-        blocked_ok = p1.returncode == 0 and '"deny"' in p1.stdout
-        allowed_ok = p2.returncode == 0
-        all_ok &= check(blocked_ok and allowed_ok, "safety-guard.py blocks dangerous commands & allows safe ones")
+        p3 = subprocess.run(
+            [sys.executable, str(guard)],
+            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git add .env.example"}}),
+            text=True,
+            capture_output=True,
+        )
+        blocked_ok = p1.returncode == 0 and '"deny"' in p1.stdout and p2.returncode == 2
+        allowed_ok = p3.returncode == 0
+        all_ok &= check(blocked_ok and allowed_ok, "safety-guard.py blocks dangerous commands & secret staging")
     else:
         all_ok &= check(False, "hooks/safety-guard.py exists")
+
+    all_ok &= check((stack_dir / "hooks" / "verify-fast.py").is_file(), "hooks/verify-fast.py (opt-in PostToolUse) installed")
+    all_ok &= check((stack_dir / "scripts" / "telemetry.py").is_file(), "scripts/telemetry.py (model scorecard) installed")
+    all_ok &= check((stack_dir / "scripts" / "setup-verify-hook.py").is_file(), "scripts/setup-verify-hook.py installed")
+    all_ok &= check((stack_dir / "scripts" / "radar-digest.py").is_file(), "scripts/radar-digest.py installed")
 
     # 5. Installed CLIs (informational)
     print("\nDetected CLIs (informational):")

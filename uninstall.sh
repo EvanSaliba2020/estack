@@ -86,29 +86,44 @@ if skills_json.is_file():
 gemini_hooks = gemini_dir / "hooks.json"
 if gemini_hooks.is_file():
     data = json.loads(gemini_hooks.read_text(encoding="utf-8"))
-    if "agent-stack-safety-guard" in data:
-        del data["agent-stack-safety-guard"]
+    removed_any = False
+    for key in ("agent-stack-safety-guard", "agent-stack-verify-fast"):
+        if key in data:
+            del data[key]
+            removed_any = True
+    if removed_any:
         gemini_hooks.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        print(f"  [Antigravity] Removed safety-guard hook from {gemini_hooks}")
+        print(f"  [Antigravity] Removed estack hooks from {gemini_hooks}")
 
 # Claude settings.json & Codex hooks.json
+hook_markers = ("safety-guard.py", "verify-fast.py")
 for label, cfg_path in (("Claude Code", claude_dir / "settings.json"), ("Codex", codex_dir / "hooks.json")):
     if not cfg_path.is_file():
         continue
     data = json.loads(cfg_path.read_text(encoding="utf-8"))
-    pre = (data.get("hooks") or {}).get("PreToolUse")
-    if isinstance(pre, list):
-        filtered = [
-            entry for entry in pre
-            if not (
-                isinstance(entry, dict)
-                and any(isinstance(h, dict) and guard_marker in str(h.get("command", "")) and str(stack_dir) in str(h.get("command", "")) for h in (entry.get("hooks") or []))
-            )
-        ]
-        if len(filtered) != len(pre):
-            data["hooks"]["PreToolUse"] = filtered
-            cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-            print(f"  [{label}] Removed safety-guard hook from {cfg_path}")
+    hooks_obj = data.get("hooks") or {}
+    changed = False
+    for ev_name in ("PreToolUse", "PostToolUse"):
+        arr = hooks_obj.get(ev_name)
+        if isinstance(arr, list):
+            filtered = [
+                entry for entry in arr
+                if not (
+                    isinstance(entry, dict)
+                    and any(
+                        isinstance(h, dict)
+                        and any(m in str(h.get("command", "")) for m in hook_markers)
+                        and str(stack_dir) in str(h.get("command", ""))
+                        for h in (entry.get("hooks") or [])
+                    )
+                )
+            ]
+            if len(filtered) != len(arr):
+                hooks_obj[ev_name] = filtered
+                changed = True
+    if changed:
+        cfg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        print(f"  [{label}] Removed estack hooks from {cfg_path}")
 
 # Remove appended include lines in non-symlink rule files
 for label, md_path in (

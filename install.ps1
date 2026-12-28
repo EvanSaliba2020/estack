@@ -56,9 +56,13 @@ if ($NormScriptDir -ne $NormStackDir) {
         if (Test-Path $src) { Copy-Item -Force $src (Join-Path $StackDir $f) }
     }
     Copy-Item -Force (Join-Path $ScriptDir "hooks\safety-guard.py") (Join-Path $StackDir "hooks\safety-guard.py")
+    Copy-Item -Force (Join-Path $ScriptDir "hooks\verify-fast.py") (Join-Path $StackDir "hooks\verify-fast.py")
     Copy-Item -Force (Join-Path $ScriptDir "scripts\sync-models.py") (Join-Path $StackDir "scripts\sync-models.py")
     Copy-Item -Force (Join-Path $ScriptDir "scripts\doctor.py") (Join-Path $StackDir "scripts\doctor.py")
     Copy-Item -Force (Join-Path $ScriptDir "scripts\render-status.py") (Join-Path $StackDir "scripts\render-status.py")
+    Copy-Item -Force (Join-Path $ScriptDir "scripts\telemetry.py") (Join-Path $StackDir "scripts\telemetry.py")
+    Copy-Item -Force (Join-Path $ScriptDir "scripts\setup-verify-hook.py") (Join-Path $StackDir "scripts\setup-verify-hook.py")
+    Copy-Item -Force (Join-Path $ScriptDir "scripts\radar-digest.py") (Join-Path $StackDir "scripts\radar-digest.py")
     if (Test-Path (Join-Path $ScriptDir "assets")) {
         Copy-Item -Recurse -Force (Join-Path $ScriptDir "assets\*") (Join-Path $StackDir "assets\")
     }
@@ -154,6 +158,8 @@ function Link-SkillTree {
 
 $GuardScript = Join-Path $StackDir "hooks\safety-guard.py"
 $GuardCmd = "$HookPythonPrefix `"$GuardScript`""
+$VerifyScript = Join-Path $StackDir "hooks\verify-fast.py"
+$VerifyCmd = "$HookPythonPrefix `"$VerifyScript`""
 
 # 2. Shared pstack-models.md (~/.agents/pstack-models.md)
 Set-SafeLink -Source (Join-Path $StackDir "pstack-models.md") -Dest (Join-Path $AgentsSharedDir "pstack-models.md") -Label "Shared"
@@ -217,20 +223,40 @@ elif mode == "gemini-hooks":
     if data.get("agent-stack-safety-guard") != desired:
         data["agent-stack-safety-guard"] = desired
         changed = True
-elif mode in ("claude-hooks", "codex-hooks"):
-    matcher = "Bash" if mode == "claude-hooks" else "^(?:Bash|shell|exec_command)$"
+elif mode == "gemini-verify-hooks":
+    desired = {
+        "PostToolUse": [
+            {
+                "matcher": "edit_file|write_file",
+                "hooks": [{"type": "command", "command": val, "timeout": 20}],
+            }
+        ]
+    }
+    if data.get("agent-stack-verify-fast") != desired:
+        data["agent-stack-verify-fast"] = desired
+        changed = True
+elif mode in ("claude-hooks", "codex-hooks", "claude-verify-hooks", "codex-verify-hooks"):
+    event_name = "PostToolUse" if "verify" in mode else "PreToolUse"
+    if mode == "claude-hooks":
+        matcher = "Bash"
+    elif mode == "claude-verify-hooks":
+        matcher = "Edit|Write|MultiEdit"
+    elif mode == "codex-hooks":
+        matcher = "^(?:Bash|shell|exec_command)$"
+    else:
+        matcher = "^(?:apply_patch|edit_file|write_file)$"
     hooks = data.setdefault("hooks", {})
-    pre = hooks.setdefault("PreToolUse", [])
+    arr = hooks.setdefault(event_name, [])
     already = any(
         isinstance(e, dict)
         and any(isinstance(h, dict) and h.get("command") == val for h in (e.get("hooks") or []))
-        for e in pre
+        for e in arr
     )
     if not already:
         entry = {"matcher": matcher, "hooks": [{"type": "command", "command": val}]}
-        if mode == "codex-hooks":
-            entry["hooks"][0]["timeout"] = 5
-        pre.append(entry)
+        if mode.startswith("codex"):
+            entry["hooks"][0]["timeout"] = 20 if "verify" in mode else 5
+        arr.append(entry)
         changed = True
 
 if changed:
@@ -247,7 +273,8 @@ else:
 Invoke-Py @("-c", $MergePy, "gemini-skills", (Join-Path $GeminiConfigDir "skills.json"), (Join-Path $StackDir "skills"), $Timestamp) | Out-Null
 Write-Host "  [Antigravity] Wired skills.json"
 Invoke-Py @("-c", $MergePy, "gemini-hooks", (Join-Path $GeminiConfigDir "hooks.json"), $GuardCmd, $Timestamp) | Out-Null
-Write-Host "  [Antigravity] Wired safety-guard hook in hooks.json"
+Invoke-Py @("-c", $MergePy, "gemini-verify-hooks", (Join-Path $GeminiConfigDir "hooks.json"), $VerifyCmd, $Timestamp) | Out-Null
+Write-Host "  [Antigravity] Wired safety-guard and verify-fast hooks in hooks.json"
 
 # 4. Wire Claude Code (~/.claude)
 New-Item -ItemType Directory -Force -Path (Join-Path $ClaudeDir "rules"), (Join-Path $ClaudeDir "agents") | Out-Null
@@ -279,7 +306,8 @@ Get-ChildItem -File (Join-Path $StackDir "upstream-pstack\agents\*.md") | ForEac
 Write-Host "  [Claude Code] Linked pstack subagent definitions into $(Join-Path $ClaudeDir 'agents')"
 
 Invoke-Py @("-c", $MergePy, "claude-hooks", (Join-Path $ClaudeDir "settings.json"), $GuardCmd, $Timestamp) | Out-Null
-Write-Host "  [Claude Code] Wired safety-guard hook in settings.json"
+Invoke-Py @("-c", $MergePy, "claude-verify-hooks", (Join-Path $ClaudeDir "settings.json"), $VerifyCmd, $Timestamp) | Out-Null
+Write-Host "  [Claude Code] Wired safety-guard and verify-fast hooks in settings.json"
 
 # 5. Wire Codex (~/.codex)
 New-Item -ItemType Directory -Force -Path $CodexDir | Out-Null
@@ -307,7 +335,8 @@ Link-SkillTree -Label "Codex" -SrcRoot $UpstreamSkills -DestSkillsDir (Join-Path
 Link-SkillTree -Label "Codex" -SrcRoot (Join-Path $StackDir "skills") -DestSkillsDir (Join-Path $CodexDir "skills")
 
 Invoke-Py @("-c", $MergePy, "codex-hooks", (Join-Path $CodexDir "hooks.json"), $GuardCmd, $Timestamp) | Out-Null
-Write-Host "  [Codex] Wired safety-guard hook in hooks.json"
+Invoke-Py @("-c", $MergePy, "codex-verify-hooks", (Join-Path $CodexDir "hooks.json"), $VerifyCmd, $Timestamp) | Out-Null
+Write-Host "  [Codex] Wired safety-guard and verify-fast hooks in hooks.json"
 
 Write-Host ""
 Write-Host "Done! Global agent stack installed at $StackDir"

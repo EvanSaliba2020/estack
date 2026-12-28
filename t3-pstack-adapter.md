@@ -41,6 +41,9 @@ The main T3 thread runs as **`orchestrator`** (see `ACTIVE-ROLES.md`) so it stay
 2. **Live failover on `delegate_task` quota, rate-limit, or auth failure**:
    - Because `orchestrator` stays alive in the main thread, catch the error without stalling the project.
    - Announce the failover in one line (`Fallback: <provider/model> hit usage/availability limit; re-delegating to <next provider/model>.`).
+   - Record the event cleanly in local telemetry (fire-and-forget, never block on it):
+     - Failover: `python3 ~/.agent-stack/scripts/telemetry.py record failover --role <role> --from-model <provider/model> --to-model <next> --reason quota_cap`
+     - Cross-vendor review catch / unstick / `/arena` win: `python3 ~/.agent-stack/scripts/telemetry.py record <review_catch|unstick|arena_win> ...`
    - Step once to the next available tier in that role's fallback ladder and spawn a **fresh** child with the original brief and any partial progress.
    - Never loop endlessly: try each tier at most once. If every tier fails, update `.agents/handoff.md` (`pause-safely`) and report exact state.
 3. **Phase checkpointing (`.agents/handoff.md`)**:

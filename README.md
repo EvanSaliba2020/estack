@@ -152,7 +152,10 @@ If you are new to AI coding agents, follow these 5 steps in a fresh folder:
 
 | Goal | What to type in your main thread |
 | :--- | :--- |
-| View live provider health, active roles, and handoff status | `Run estack-status` |
+| View live provider health, active roles, scorecard, and handoff status | `Run estack-status` |
+| Opt a repo into fast post-edit auto-verify (`.agents/verify-fast.json`) | `python3 ~/.agent-stack/scripts/setup-verify-hook.py .` |
+| View 30-day local model scorecard and failover ledger | `python3 ~/.agent-stack/scripts/telemetry.py summary` |
+| Run a read-only weekly radar pre-flight digest | `python3 ~/.agent-stack/scripts/radar-digest.py` |
 | Start a new project from scratch | `Run new-project to scaffold <your app idea>` |
 | Onboard an existing repository | `Run repo-init to bootstrap this repo` |
 | Build a feature, fix a bug, refactor, or prototype | `/pstack:poteto-mode <your goal>` (or `/poteto-mode` in Claude Code) |
@@ -212,8 +215,12 @@ After 2 failed attempts on the same bug, the orchestrator sends a fresh root-cau
 ├── EVOLUTION.md                # Dated log of upgrades, pruned rules, and skipped trends
 ├── scripts/sync-models.py      # Validates policy rules and regenerates roster files
 ├── scripts/doctor.py           # 1-command local health check across all 3 tools
-├── scripts/render-status.py    # Generates the interactive animated estack-status dashboard
-├── hooks/safety-guard.py       # PreToolUse safety guard for Antigravity, Claude Code, and Codex
+├── scripts/render-status.py    # Generates the interactive animated estack-status dashboard (with Scorecard tab)
+├── scripts/telemetry.py        # Local JSONL model scorecard and failover ledger
+├── scripts/setup-verify-hook.py# Auto-detects fast repo checks and writes .agents/verify-fast.json
+├── scripts/radar-digest.py     # Read-only pre-flight digest for weekly scheduled stack-radar runs
+├── hooks/safety-guard.py       # PreToolUse destructive-command and secret-leak guard (all 3 tools)
+├── hooks/verify-fast.py        # Opt-in per-repo PostToolUse fast auto-verify hook (all 3 tools)
 ├── skills/
 │   ├── estack-status/          # Renders a live inline T3 Code status dashboard
 │   ├── model-refresh/          # Benchmarks new models and updates models.json
@@ -231,12 +238,12 @@ After 2 failed attempts on the same bug, the orchestrator sends a fresh root-cau
 </details>
 
 <details>
-<summary><b>Optional monthly scheduled check in T3 Code</b></summary>
+<summary><b>Optional weekly scheduled radar check in T3 Code</b></summary>
 
-Paste this in a T3 Code thread to get a read-only monthly digest on the 1st of each month without editing any files automatically:
+Paste this in a T3 Code thread to get a read-only weekly digest every Monday at 09:00 without editing any files automatically:
 
 ```text
-Schedule a monthly read-only task on the 1st at 10am to run model-refresh and stack-radar on ~/.agent-stack and leave a short digest of new models, upstream pstack commits, and proposed upgrades without editing any files.
+Schedule a weekly read-only task on Mondays at 09:00 to run python3 ~/.agent-stack/scripts/radar-digest.py and stack-radar on ~/.agent-stack, and leave a short digest of upstream pstack commits, harness releases, doctor health, and telemetry signals without editing any files.
 ```
 
 </details>

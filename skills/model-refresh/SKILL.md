@@ -17,7 +17,7 @@ Keep `estack` automatically aligned with the best-performing, most token-efficie
 ### 1. Discover Live Models & Load Current Roster
 
 1. Call `orchestrator_capabilities(refresh: true)` to enumerate every authenticated, runnable provider, model ID, and exact effort/thinking option key (`effort`, `reasoningEffort`, `thought_level`).
-2. Read `~/.agent-stack/models.json` and `~/.agent-stack/EVOLUTION.md`, noting:
+2. Read `~/.agent-stack/models.json`, `~/.agent-stack/EVOLUTION.md`, and run `python3 ~/.agent-stack/scripts/telemetry.py summary` (if any events exist) to inspect real-world failover counts, cross-vendor bug catches, unstick assists, and `/arena` winners on the user's own repos, noting:
    - `lastEvaluated` date and currently assigned `primary` + `fallbacks` per role.
    - Newly available models in `orchestrator_capabilities` not yet in `models.json`, plus any assigned models now unavailable or deprecated.
 

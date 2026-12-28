@@ -1,5 +1,8 @@
 # Cloned/updated separately via ./update-pstack.sh from https://github.com/backnotprop/pstack
 upstream-pstack/
 
+# Machine-local runtime telemetry ledger
+telemetry.jsonl
+
 .DS_Store
 *.bak.*

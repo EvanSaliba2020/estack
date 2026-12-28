@@ -18,9 +18,13 @@ if [[ "$SCRIPT_DIR" != "$STACK_DIR" ]]; then
     cp "$SCRIPT_DIR/$f" "$STACK_DIR/$f"
   done
   cp "$SCRIPT_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/safety-guard.py"
+  cp "$SCRIPT_DIR/hooks/verify-fast.py" "$STACK_DIR/hooks/verify-fast.py"
   cp "$SCRIPT_DIR/scripts/sync-models.py" "$STACK_DIR/scripts/sync-models.py"
   cp "$SCRIPT_DIR/scripts/doctor.py" "$STACK_DIR/scripts/doctor.py"
   cp "$SCRIPT_DIR/scripts/render-status.py" "$STACK_DIR/scripts/render-status.py"
+  cp "$SCRIPT_DIR/scripts/telemetry.py" "$STACK_DIR/scripts/telemetry.py"
+  cp "$SCRIPT_DIR/scripts/setup-verify-hook.py" "$STACK_DIR/scripts/setup-verify-hook.py"
+  cp "$SCRIPT_DIR/scripts/radar-digest.py" "$STACK_DIR/scripts/radar-digest.py"
   if [[ -d "$SCRIPT_DIR/assets" ]]; then
     cp -R "$SCRIPT_DIR/assets/." "$STACK_DIR/assets/"
   fi
@@ -28,7 +32,11 @@ if [[ "$SCRIPT_DIR" != "$STACK_DIR" ]]; then
     mkdir -p "$STACK_DIR/.github"
     cp -R "$SCRIPT_DIR/.github/." "$STACK_DIR/.github/"
   fi
-  chmod +x "$STACK_DIR/install.sh" "$STACK_DIR/update-pstack.sh" "$STACK_DIR/uninstall.sh" "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/scripts/sync-models.py" "$STACK_DIR/scripts/doctor.py" "$STACK_DIR/scripts/render-status.py"
+  chmod +x "$STACK_DIR/install.sh" "$STACK_DIR/update-pstack.sh" "$STACK_DIR/uninstall.sh" \
+    "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/verify-fast.py" \
+    "$STACK_DIR/scripts/sync-models.py" "$STACK_DIR/scripts/doctor.py" \
+    "$STACK_DIR/scripts/render-status.py" "$STACK_DIR/scripts/telemetry.py" \
+    "$STACK_DIR/scripts/setup-verify-hook.py" "$STACK_DIR/scripts/radar-digest.py"
 
   # Mirror overlay skills cleanly (removing renamed/removed overlay skills)
   rm -rf "$STACK_DIR/skills"
@@ -156,22 +164,22 @@ else:
     print(f"  [Antigravity] {config_path} already includes {rel_home}")
 PY
 
-# Register safety-guard PreToolUse hook in ~/.gemini/config/hooks.json
+# Register safety-guard (PreToolUse) and opt-in verify-fast (PostToolUse) hooks in ~/.gemini/config/hooks.json
 GEMINI_HOOKS_JSON="$GEMINI_CONFIG_DIR/hooks.json"
-python3 - "$GEMINI_HOOKS_JSON" "$STACK_DIR/hooks/safety-guard.py" "$TIMESTAMP" <<'PY'
+python3 - "$GEMINI_HOOKS_JSON" "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/verify-fast.py" "$TIMESTAMP" <<'PY'
 import json
 import os
 import shutil
 import sys
 
-hooks_path, guard_script, ts = sys.argv[1], sys.argv[2], sys.argv[3]
+hooks_path, guard_script, verify_script, ts = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 data = {}
 existed = os.path.exists(hooks_path)
 if existed:
     with open(hooks_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-desired = {
+desired_guard = {
     "PreToolUse": [
         {
             "matcher": "run_command",
@@ -186,16 +194,38 @@ desired = {
     ]
 }
 
-if data.get("agent-stack-safety-guard") != desired:
+desired_verify = {
+    "PostToolUse": [
+        {
+            "matcher": "edit_file|write_file",
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": f"python3 {verify_script}",
+                    "timeout": 20,
+                }
+            ],
+        }
+    ]
+}
+
+changed = False
+if data.get("agent-stack-safety-guard") != desired_guard:
+    data["agent-stack-safety-guard"] = desired_guard
+    changed = True
+if data.get("agent-stack-verify-fast") != desired_verify:
+    data["agent-stack-verify-fast"] = desired_verify
+    changed = True
+
+if changed:
     if existed:
         shutil.copy2(hooks_path, f"{hooks_path}.bak.{ts}")
-    data["agent-stack-safety-guard"] = desired
     with open(hooks_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
-    print(f"  [Antigravity] Wired safety-guard hook in {hooks_path}")
+    print(f"  [Antigravity] Wired safety-guard and verify-fast hooks in {hooks_path}")
 else:
-    print(f"  [Antigravity] {hooks_path} already has safety-guard hook")
+    print(f"  [Antigravity] {hooks_path} already has safety-guard and verify-fast hooks")
 PY
 
 # 4. Wire Claude Code (~/.claude)
@@ -227,54 +257,48 @@ for agent_file in "$STACK_DIR"/upstream-pstack/agents/*.md; do
 done
 echo "  [Claude Code] Linked pstack subagent definitions into $CLAUDE_DIR/agents/"
 
-# Register safety-guard PreToolUse hook in ~/.claude/settings.json
+# Register safety-guard (PreToolUse) and opt-in verify-fast (PostToolUse) hooks in ~/.claude/settings.json
 CLAUDE_SETTINGS_JSON="$CLAUDE_DIR/settings.json"
-python3 - "$CLAUDE_SETTINGS_JSON" "$STACK_DIR/hooks/safety-guard.py" "$TIMESTAMP" <<'PY'
+python3 - "$CLAUDE_SETTINGS_JSON" "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/verify-fast.py" "$TIMESTAMP" <<'PY'
 import json
 import os
 import shutil
 import sys
 
-settings_path, guard_script, ts = sys.argv[1], sys.argv[2], sys.argv[3]
+settings_path, guard_script, verify_script, ts = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 data = {}
 existed = os.path.exists(settings_path)
 if existed:
     with open(settings_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-cmd_str = f"python3 {guard_script}"
 hooks = data.setdefault("hooks", {})
-pre_tool = hooks.setdefault("PreToolUse", [])
+changed = False
 
-already = any(
-    isinstance(entry, dict)
-    and any(
-        isinstance(h, dict) and h.get("command") == cmd_str
-        for h in (entry.get("hooks") or [])
+def ensure_hook(event_name, matcher, cmd_str):
+    global changed
+    arr = hooks.setdefault(event_name, [])
+    already = any(
+        isinstance(entry, dict)
+        and any(isinstance(h, dict) and h.get("command") == cmd_str for h in (entry.get("hooks") or []))
+        for entry in arr
     )
-    for entry in pre_tool
-)
+    if not already:
+        arr.append({"matcher": matcher, "hooks": [{"type": "command", "command": cmd_str}]})
+        changed = True
 
-if not already:
+ensure_hook("PreToolUse", "Bash", f"python3 {guard_script}")
+ensure_hook("PostToolUse", "Edit|Write|MultiEdit", f"python3 {verify_script}")
+
+if changed:
     if existed:
         shutil.copy2(settings_path, f"{settings_path}.bak.{ts}")
-    pre_tool.append(
-        {
-            "matcher": "Bash",
-            "hooks": [
-                {
-                    "type": "command",
-                    "command": cmd_str,
-                }
-            ],
-        }
-    )
     with open(settings_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
-    print(f"  [Claude Code] Wired safety-guard hook in {settings_path}")
+    print(f"  [Claude Code] Wired safety-guard and verify-fast hooks in {settings_path}")
 else:
-    print(f"  [Claude Code] {settings_path} already has safety-guard hook")
+    print(f"  [Claude Code] {settings_path} already has safety-guard and verify-fast hooks")
 PY
 
 # 5. Wire Codex (~/.codex)
@@ -299,55 +323,48 @@ prune_stale_skill_links "Codex" "$CODEX_DIR/skills"
 link_skill_tree "Codex" "$STACK_DIR/upstream-pstack/skills" "$CODEX_DIR/skills"
 link_skill_tree "Codex" "$STACK_DIR/skills" "$CODEX_DIR/skills"
 
-# Register safety-guard PreToolUse hook in ~/.codex/hooks.json
+# Register safety-guard (PreToolUse) and opt-in verify-fast (PostToolUse) hooks in ~/.codex/hooks.json
 CODEX_HOOKS_JSON="$CODEX_DIR/hooks.json"
-python3 - "$CODEX_HOOKS_JSON" "$STACK_DIR/hooks/safety-guard.py" "$TIMESTAMP" <<'PY'
+python3 - "$CODEX_HOOKS_JSON" "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/verify-fast.py" "$TIMESTAMP" <<'PY'
 import json
 import os
 import shutil
 import sys
 
-hooks_path, guard_script, ts = sys.argv[1], sys.argv[2], sys.argv[3]
+hooks_path, guard_script, verify_script, ts = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 data = {}
 existed = os.path.exists(hooks_path)
 if existed:
     with open(hooks_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-cmd_str = f"python3 {guard_script}"
 hooks = data.setdefault("hooks", {})
-pre_tool = hooks.setdefault("PreToolUse", [])
+changed = False
 
-already = any(
-    isinstance(entry, dict)
-    and any(
-        isinstance(h, dict) and h.get("command") == cmd_str
-        for h in (entry.get("hooks") or [])
+def ensure_hook(event_name, matcher, cmd_str, timeout):
+    global changed
+    arr = hooks.setdefault(event_name, [])
+    already = any(
+        isinstance(entry, dict)
+        and any(isinstance(h, dict) and h.get("command") == cmd_str for h in (entry.get("hooks") or []))
+        for entry in arr
     )
-    for entry in pre_tool
-)
+    if not already:
+        arr.append({"matcher": matcher, "hooks": [{"type": "command", "command": cmd_str, "timeout": timeout}]})
+        changed = True
 
-if not already:
+ensure_hook("PreToolUse", "^(?:Bash|shell|exec_command)$", f"python3 {guard_script}", 5)
+ensure_hook("PostToolUse", "^(?:apply_patch|edit_file|write_file)$", f"python3 {verify_script}", 20)
+
+if changed:
     if existed:
         shutil.copy2(hooks_path, f"{hooks_path}.bak.{ts}")
-    pre_tool.append(
-        {
-            "matcher": "^(?:Bash|shell|exec_command)$",
-            "hooks": [
-                {
-                    "type": "command",
-                    "command": cmd_str,
-                    "timeout": 5,
-                }
-            ],
-        }
-    )
     with open(hooks_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
-    print(f"  [Codex] Wired safety-guard hook in {hooks_path}")
+    print(f"  [Codex] Wired safety-guard and verify-fast hooks in {hooks_path}")
 else:
-    print(f"  [Codex] {hooks_path} already has safety-guard hook")
+    print(f"  [Codex] {hooks_path} already has safety-guard and verify-fast hooks")
 PY
 
 echo ""

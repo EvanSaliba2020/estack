@@ -5,11 +5,37 @@ from __future__ import annotations
 
 import argparse
 import html
+import importlib.util
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+
+def get_telemetry_summary(stack_dir: Path) -> dict:
+    tel_script = stack_dir / "scripts" / "telemetry.py"
+    ledger = stack_dir / "telemetry.jsonl"
+    empty = {
+        "totalEvents": 0,
+        "counts": {"failover": 0, "review_catch": 0, "unstick": 0, "arena_win": 0, "task_complete": 0},
+        "severity": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "models": [],
+        "signals": [],
+        "recent": [],
+    }
+    if not tel_script.is_file():
+        return empty
+    try:
+        spec = importlib.util.spec_from_file_location("estack_telemetry", str(tel_script))
+        if spec is None or spec.loader is None:
+            return empty
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        events = mod.load_events(ledger, days=30)
+        return mod.summarize_events(events)
+    except Exception:
+        return empty
 
 
 def run_git(workspace: Path, *args: str) -> str:
@@ -95,7 +121,15 @@ def get_doctor_summary(stack_dir: Path) -> dict:
     }
 
 
-def build_html(cfg: dict, providers: list[dict], handoff: dict, git_info: dict, evolution: list[dict], doctor: dict) -> str:
+def build_html(
+    cfg: dict,
+    providers: list[dict],
+    handoff: dict,
+    git_info: dict,
+    evolution: list[dict],
+    doctor: dict,
+    telemetry: dict,
+) -> str:
     payload = {
         "lastEvaluated": cfg.get("lastEvaluated", "unknown"),
         "roles": cfg.get("roles", {}),
@@ -104,6 +138,7 @@ def build_html(cfg: dict, providers: list[dict], handoff: dict, git_info: dict, 
         "git": git_info,
         "evolution": evolution,
         "doctor": doctor,
+        "telemetry": telemetry,
     }
     data_json = json.dumps(payload).replace("</", "<\\/")
 
@@ -514,6 +549,46 @@ def build_html(cfg: dict, providers: list[dict], handoff: dict, git_info: dict, 
   .tl-list li::before {{ content: "+"; position: absolute; left: 0; color: var(--success, #34d399); font-weight: 700; }}
   .tl-list.passed li::before {{ content: "-"; color: var(--warning, #f59e0b); }}
 
+  .score-bar-track {{
+    width: 84px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--secondary, rgba(255,255,255,0.08));
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }}
+  .score-bar-fill {{
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent, #6366f1), var(--success, #34d399));
+    transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }}
+  .ev-badge {{
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-family: var(--font-mono, monospace);
+    font-weight: 600;
+    margin-right: 6px;
+    background: var(--secondary, rgba(255,255,255,0.06));
+    border: 1px solid var(--border);
+  }}
+  .ev-badge.failover {{ color: var(--warning, #f59e0b); border-color: rgba(245,158,11,0.4); }}
+  .ev-badge.review_catch {{ color: var(--success, #34d399); border-color: rgba(52,211,153,0.4); }}
+  .ev-badge.unstick {{ color: var(--chart-2, #60a5fa); border-color: rgba(96,165,250,0.4); }}
+  .ev-badge.arena_win {{ color: var(--chart-1, #818cf8); border-color: rgba(129,140,248,0.4); }}
+  .signal-box {{
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    background: rgba(99, 102, 241, 0.08);
+    font-size: 12px;
+  }}
+
   @media (prefers-reduced-motion: reduce) {{
     *, *::before, *::after {{ animation: none !important; transition: none !important; }}
   }}
@@ -585,6 +660,7 @@ def build_html(cfg: dict, providers: list[dict], handoff: dict, git_info: dict, 
     <div class="tab-pill" id="tab-pill"></div>
     <button class="tab-btn active" data-tab="overview" role="tab" aria-selected="true">Roster &amp; Health</button>
     <button class="tab-btn" data-tab="failover" role="tab" aria-selected="false">Failover Simulator</button>
+    <button class="tab-btn" data-tab="scorecard" role="tab" aria-selected="false">Scorecard</button>
     <button class="tab-btn" data-tab="handoff" role="tab" aria-selected="false">Handoff &amp; Git</button>
     <button class="tab-btn" data-tab="evolution" role="tab" aria-selected="false">Evolution Log</button>
   </div>
@@ -622,6 +698,26 @@ def build_html(cfg: dict, providers: list[dict], handoff: dict, git_info: dict, 
       </div>
       <div class="sim-bar" id="sim-bar"></div>
       <div id="ladder-list"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2.5: Model Scorecard & Telemetry -->
+  <div class="panel" id="panel-scorecard">
+    <div class="kpi-row" id="score-kpis"></div>
+    <div id="score-signals"></div>
+    <div class="card">
+      <div class="card-h">
+        <span>30-Day Model Scorecard</span>
+        <span id="score-meta"></span>
+      </div>
+      <div id="score-table-wrap"></div>
+    </div>
+    <div class="card">
+      <div class="card-h">
+        <span>Recent Failover &amp; Review Events</span>
+        <button class="copy-btn" data-copy="python3 ~/.agent-stack/scripts/telemetry.py summary" type="button">Copy CLI summary</button>
+      </div>
+      <div id="score-recent"></div>
     </div>
   </div>
 
@@ -797,6 +893,64 @@ function renderFailover() {{
 }}
 renderFailover();
 
+// TAB 2.5: Model Scorecard & Telemetry
+(function renderScorecard() {{
+  const tel = DATA.telemetry || {{ totalEvents: 0, counts: {{}}, models: [], signals: [], recent: [] }};
+  const c = tel.counts || {{}};
+  document.getElementById("score-kpis").innerHTML = `
+    <div class="kpi"><div class="kpi-k">Failovers Caught</div><div class="kpi-v">${{c.failover || 0}}</div></div>
+    <div class="kpi"><div class="kpi-k">Review Bugs Caught</div><div class="kpi-v">${{c.review_catch || 0}}</div></div>
+    <div class="kpi"><div class="kpi-k">Unsticks + Arena Wins</div><div class="kpi-v">${{(c.unstick || 0) + (c.arena_win || 0)}}</div></div>
+  `;
+  document.getElementById("score-meta").textContent = `${{tel.totalEvents || 0}} events (30d)`;
+  const sigEl = document.getElementById("score-signals");
+  if (tel.signals && tel.signals.length) {{
+    sigEl.innerHTML = `<div class="signal-box"><strong>model-refresh signals:</strong><ul style="margin:4px 0 0 16px;">${{tel.signals.map(s => `<li>${{esc(s)}}</li>`).join("")}}</ul></div>`;
+  }} else {{
+    sigEl.innerHTML = "";
+  }}
+
+  const tblWrap = document.getElementById("score-table-wrap");
+  if (tel.models && tel.models.length) {{
+    const rows = tel.models.map(m => {{
+      const pct = m.passRate !== null && m.passRate !== undefined ? m.passRate : 0;
+      const pctTxt = m.passRate !== null && m.passRate !== undefined ? `${{m.passRate}}%` : "-";
+      return `<tr>
+        <td><code>${{esc(m.model)}}</code></td>
+        <td><span class="score-bar-track"><span class="score-bar-fill" style="width:${{pct}}%;"></span></span><code>${{pctTxt}}</code> (${{m.tasks}})</td>
+        <td><code>${{m.failoversOut}}</code> out / <code>${{m.failoversIn}}</code> in</td>
+        <td><code>${{m.bugsCaught}}</code> caught / <code>${{m.unstickWins}}</code> unstick / <code>${{m.arenaWins}}</code> arena</td>
+      </tr>`;
+    }}).join("");
+    tblWrap.innerHTML = `<div class="table-wrap"><table>
+      <thead><tr><th>Model</th><th>Pass Rate</th><th>Failovers</th><th>Cross-Vendor Value</th></tr></thead>
+      <tbody>${{rows}}</tbody>
+    </table></div>`;
+  }} else {{
+    tblWrap.innerHTML = `<div style="font-size:12.5px;color:var(--muted-foreground,var(--muted));">No telemetry events recorded yet. Events log automatically into <code>~/.agent-stack/telemetry.jsonl</code> on worker failovers, review catches, unstick bounces, and <code>/arena</code> wins, or manually via <code>python3 ~/.agent-stack/scripts/telemetry.py record ...</code>.</div>`;
+  }}
+
+  const recEl = document.getElementById("score-recent");
+  if (tel.recent && tel.recent.length) {{
+    recEl.innerHTML = tel.recent.map(ev => {{
+      const ts = String(ev.ts || "").replace("T", " ").replace("Z", " UTC");
+      let detail = "";
+      if (ev.type === "failover") detail = `${{ev.from_model || "?"}} → ${{ev.to_model || "?"}} (${{ev.role || "worker"}}: ${{ev.reason || "limit"}})`;
+      else if (ev.type === "review_catch") detail = `${{ev.reviewer || "?"}} caught ${{ev.severity || "medium"}} bug in ${{ev.author || "?"}} (${{ev.category || "code"}})`;
+      else if (ev.type === "unstick") detail = `${{ev.to_model || "?"}} unstuck ${{ev.from_model || "?"}} (${{ev.role || "debug"}})`;
+      else if (ev.type === "arena_win") detail = `${{ev.model || "?"}} won /arena${{ev.runners ? " vs " + ev.runners : ""}}`;
+      else detail = `${{ev.model || "?"}} (${{ev.role || "task"}}: ${{ev.outcome || "pass"}})`;
+      if (ev.note) detail += ` — ${{ev.note}}`;
+      return `<div style="font-size:12px;padding:5px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div><span class="ev-badge ${{esc(ev.type)}}">${{esc(ev.type)}}</span>${{esc(detail)}}</div>
+        <span style="font-size:11px;font-family:var(--font-mono,monospace);color:var(--muted-foreground,var(--muted));">${{esc(ts)}}</span>
+      </div>`;
+    }}).join("");
+  }} else {{
+    recEl.innerHTML = `<div style="font-size:12px;color:var(--muted-foreground,var(--muted));">No recent events in the last 30 days.</div>`;
+  }}
+}})();
+
 // TAB 3: Handoff & Git
 const hBody = document.getElementById("handoff-body");
 const gitBanner = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;">
@@ -877,8 +1031,9 @@ def main() -> int:
     }
     evolution = parse_evolution(stack_dir)
     doctor = get_doctor_summary(stack_dir)
+    telemetry = get_telemetry_summary(stack_dir)
 
-    out_html = build_html(cfg, providers, handoff, git_info, evolution, doctor)
+    out_html = build_html(cfg, providers, handoff, git_info, evolution, doctor, telemetry)
     if args.out:
         Path(args.out).write_text(out_html, encoding="utf-8")
     else:
