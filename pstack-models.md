@@ -9,7 +9,7 @@ feature, refactoring: opus medium
 bug-fix: opus high
 perf-issue: opus high
 hillclimb: opus high
-judgment and prose: gemini-4-neon medium
+judgment and prose: gemini-pro-orchestrator-neon default
 arena runners: opus medium, gpt-6.3-astra medium, gemini-4-neon high
 arena cross-judge pool: gemini-4-neon high, gpt-6.3-astra high, opus high
 swarm workers: gpt-6.3-astra medium

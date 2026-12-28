@@ -14,24 +14,24 @@
       "primary": {
         "provider": "antigravity",
         "vendor": "google",
-        "model": "gemini-4-neon",
-        "alias": "gemini-4-neon",
-        "optionKey": "thought_level",
-        "defaultEffort": "medium",
-        "hardEffort": "high",
-        "escalateEffort": "xhigh",
-        "notes": "1M context + 95% cached-input discount + high native Gemini quota headroom (or select Orchestrator (Neon) in T3 UI for Neon planner + Helium executor). Keeps Opus/Codex strictly on fresh scoped delegate_task bursts."
+        "model": "gemini-pro-orchestrator-neon",
+        "alias": "gemini-pro-orchestrator-neon",
+        "optionKey": null,
+        "defaultEffort": "default",
+        "hardEffort": "default",
+        "notes": "Antigravity built-in Orchestrator (Neon planner + Helium executor) for faster turn execution, lower Neon quota burn, and automatic re-planning on friction. Keeps Opus/Codex strictly on fresh scoped delegate_task bursts."
       },
       "fallbacks": [
         {
           "provider": "antigravity",
           "vendor": "google",
-          "model": "gemini-pro-orchestrator-neon",
-          "alias": "gemini-pro-orchestrator-neon",
-          "optionKey": null,
-          "defaultEffort": "default",
-          "hardEffort": "default",
-          "notes": "Antigravity built-in Neon planner + Helium executor for maximum quota stretch."
+          "model": "gemini-4-neon",
+          "alias": "gemini-4-neon",
+          "optionKey": "thought_level",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "escalateEffort": "xhigh",
+          "notes": "Standalone Gemini Neon (512K context) when every intermediate step needs direct Neon reasoning or explicit thought_level control."
         },
         {
           "provider": "antigravity",

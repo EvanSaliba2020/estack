@@ -6,7 +6,7 @@
 
 | Role | Primary Target (Default) | Hard / Complex | Escalate Only | Benchmark / Rationale |
 | :--- | :--- | :--- | :--- | :--- |
-| **`orchestrator`** (Always-On Control Plane (Main Thread)) | `antigravity` / `gemini-4-neon` (`thought_level: "medium"`) | `high` | `xhigh` | 1M context + 95% cached-input discount + high native Gemini quota headroom (or select Orchestrator (Neon) in T3 UI for Neon planner + Helium executor). Keeps Opus/Codex strictly on fresh scoped delegate_task bursts. |
+| **`orchestrator`** (Always-On Control Plane (Main Thread)) | `antigravity` / `gemini-pro-orchestrator-neon` | `default` | — | Antigravity built-in Orchestrator (Neon planner + Helium executor) for faster turn execution, lower Neon quota burn, and automatic re-planning on friction. Keeps Opus/Codex strictly on fresh scoped delegate_task bursts. |
 | **`backend_systems`** (Primary Heavy Backend & Core Systems Coder (Delegated)) | `claudeAgent` / `claude-opus-5-6` (`effort: "medium"`) | `high` | `xhigh` | FrontierCode 2.0: 56.0% at medium ($1.62) vs 57.6% at xhigh ($3.48); Terminal-Bench 4.1: ~73%; high ($2.20) captures the 59->61 jump. |
 | **`systems_wingman`** (Small-Task Offload, Swarm Sweeps & Unstick Debugger (Delegated)) | `codex` / `gpt-6.3-astra` (`reasoningEffort: "medium"`, `<220K` ctx) | `high` | `xhigh` | Strong Terminal-Bench 4.1 (~66-68%) and code migration (~89.6%); pointer-only briefs stay under 272K 2x cliff. |
 | **`ui_visual`** (UI/UX, Visual Parity & Frontend Craft (Delegated)) | `antigravity` / `gemini-4-neon` (`thought_level: "medium"`) | `high` | `xhigh` | Medium ($1.90) for UI/prototypes; high ($3.74) for pixel-exact visual-parity. Never use low (44.1 cliff). |
@@ -16,8 +16,8 @@
 
 | Alias in `pstack-models.md` | Provider (`providerInstanceId`) | Model ID | Option Key |
 | :--- | :--- | :--- | :--- |
-| `gemini-4-neon` | `antigravity` | `gemini-4-neon` | `thought_level` |
 | `gemini-pro-orchestrator-neon` | `antigravity` | `gemini-pro-orchestrator-neon` | *(none)* |
+| `gemini-4-neon` | `antigravity` | `gemini-4-neon` | `thought_level` |
 | `gemini-helium` | `antigravity` | `gemini-helium` | `thought_level` |
 | `sonnet` | `claudeAgent` | `claude-sonnet-5-6` | `effort` |
 | `gpt-6.3-astra` | `codex` | `gpt-6.3-astra` | `reasoningEffort` |
@@ -29,7 +29,7 @@
 
 Always filter through `orchestrator_capabilities` (`canRunChildTask: true`) and announce a fallback in one line.
 
-- **`orchestrator`**: `antigravity/gemini-4-neon` (`medium`) → `antigravity/gemini-pro-orchestrator-neon` (`default`) → `antigravity/gemini-helium` (`high`) → `claudeAgent/claude-sonnet-5-6` (`medium`) → `codex/gpt-6.3-astra` (`medium`)
+- **`orchestrator`**: `antigravity/gemini-pro-orchestrator-neon` (`default`) → `antigravity/gemini-4-neon` (`medium`) → `antigravity/gemini-helium` (`high`) → `claudeAgent/claude-sonnet-5-6` (`medium`) → `codex/gpt-6.3-astra` (`medium`)
 - **`backend_systems`**: `claudeAgent/claude-opus-5-6` (`medium`) → `codex/gpt-6.3-astra` (`medium`) → `antigravity/claude-opus-5-5` (`medium`) → `antigravity/gemini-4-neon` (`high`)
 - **`systems_wingman`**: `codex/gpt-6.3-astra` (`medium`) → `claudeAgent/claude-sonnet-5-6` (`medium`) → `antigravity/gemini-4-neon` (`medium`)
 - **`ui_visual`**: `antigravity/gemini-4-neon` (`medium`) → `antigravity/gemini-4-carbon` (`medium`) → `claudeAgent/claude-sonnet-5-6` (`medium`)
