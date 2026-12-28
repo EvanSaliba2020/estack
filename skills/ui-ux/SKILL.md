@@ -1,15 +1,16 @@
 ---
-name: neon-ui-ux
+name: ui-ux
 description: >-
-  UI/UX implementation and polish playbook for Gemini Neon covering web
-  frontends, responsive layouts, design systems, accessibility, and game
+  UI/UX implementation and polish playbook for the active `ui_visual` model
+  (see ~/.agent-stack/ACTIVE-ROLES.md) covering web frontends, responsive
+  layouts, design systems, accessibility, T3 shared browser checks, and game
   HUD/menus/placeholder visual assets. Use when building or refining user
-  interfaces or game visual presentation.
+  interfaces or visual presentation.
 ---
 
-# Gemini Neon — UI/UX & Visual Craft (`neon-ui-ux`)
+# UI/UX & Visual Craft (`ui-ux`)
 
-Deliver clean, responsive, accessible UI/UX for full-stack apps and crisp HUD/menus/visual polish for games while respecting the lead agent's backend/simulation contracts.
+Executed by the active **`ui_visual`** model from `~/.agent-stack/ACTIVE-ROLES.md` (at `defaultEffort` for standard UI/prototypes, `hardEffort` for pixel-exact `visual-parity`). Deliver clean, responsive, accessible UI/UX while respecting the lead agent's backend/simulation contracts.
 
 ## Steps
 
@@ -22,9 +23,9 @@ Deliver clean, responsive, accessible UI/UX for full-stack apps and crisp HUD/me
    - Ensure keyboard navigation, visible focus states, semantic HTML/ARIA, and responsive layout across desktop and mobile breakpoints.
 
 3. **Game UI & Visual Iteration** (when working on game dev):
-   - Keep HUD/menu rendering decoupled from simulation state (subscribe/read snapshots rather than mutating simulation internals directly).
+   - Keep HUD/menu rendering decoupled from simulation state (read snapshots rather than mutating simulation internals directly).
    - Prioritize readability at a glance (contrast, hierarchy, clear feedback cues, input hints).
-   - When placeholder sprites, icons, tilesets, or UI concept mockups help unblock iteration, generate crisp assets using the image generator subagent and document their paths cleanly.
+   - When placeholder sprites, icons, tilesets, or UI concept mockups unblock iteration, generate crisp assets using the image generator subagent (if available) and document their paths cleanly.
 
 4. **Verify**:
    - Run the frontend/project typecheck, lint, and build commands from `AGENTS.md`.

@@ -1,0 +1,202 @@
+{
+  "$schema": "estack-models/v1",
+  "lastEvaluated": "2026-12-28",
+  "policy": {
+    "requireCrossVendorReview": true,
+    "neverDefaultMaxEffort": true,
+    "unstickAfterFailedAttempts": 2
+  },
+  "roles": {
+    "lead_systems": {
+      "label": "Lead & Core/Backend Systems",
+      "criteria": "Top frontier agentic coding (Terminal-Bench, FrontierCode/SWE-bench), architecture, and multi-file reliability at Pareto effort.",
+      "primary": {
+        "provider": "claudeAgent",
+        "vendor": "anthropic",
+        "model": "claude-opus-5-6",
+        "alias": "opus",
+        "optionKey": "effort",
+        "defaultEffort": "medium",
+        "hardEffort": "high",
+        "escalateEffort": "xhigh",
+        "notes": "FrontierCode 2.0: 56.0% at medium ($1.62) vs 57.6% at xhigh ($3.48); Terminal-Bench 4.1: ~73%; high ($2.20) captures the 59->61 jump."
+      },
+      "fallbacks": [
+        {
+          "provider": "codex",
+          "vendor": "openai",
+          "model": "gpt-6.3-astra",
+          "alias": "gpt-6.3-astra",
+          "optionKey": "reasoningEffort",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "contextSoftCapTokens": 220000,
+          "notes": "#1 backup lead; keep input <220K to avoid 2x pricing cliff at 272K."
+        },
+        {
+          "provider": "antigravity",
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "alias": "claude-opus-5-5",
+          "optionKey": "thought_level",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "notes": "Separate Antigravity 3rd-party quota pool."
+        },
+        {
+          "provider": "antigravity",
+          "vendor": "google",
+          "model": "gemini-4-neon",
+          "alias": "gemini-4-neon",
+          "optionKey": "thought_level",
+          "defaultEffort": "high",
+          "hardEffort": "high",
+          "notes": "Always-available Google frontier fallback."
+        }
+      ]
+    },
+    "systems_wingman": {
+      "label": "Small-Task Offload, Swarm Sweeps & Unstick Debugger",
+      "criteria": "Best coding performance-per-task from a different vendor than lead_systems for CRUD, refactors, parallel swarm worktrees, and breaking fixation bias.",
+      "primary": {
+        "provider": "codex",
+        "vendor": "openai",
+        "model": "gpt-6.3-astra",
+        "alias": "gpt-6.3-astra",
+        "optionKey": "reasoningEffort",
+        "defaultEffort": "medium",
+        "hardEffort": "high",
+        "escalateEffort": "xhigh",
+        "contextSoftCapTokens": 220000,
+        "notes": "Strong Terminal-Bench 4.1 (~66-68%) and code migration (~89.6%); pointer-only briefs stay under 272K 2x cliff."
+      },
+      "fallbacks": [
+        {
+          "provider": "claudeAgent",
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-6",
+          "alias": "sonnet",
+          "optionKey": "effort",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "notes": "Fast Claude fallback when Codex is unavailable."
+        },
+        {
+          "provider": "antigravity",
+          "vendor": "google",
+          "model": "gemini-4-neon",
+          "alias": "gemini-4-neon",
+          "optionKey": "thought_level",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "notes": "Antigravity fallback."
+        }
+      ]
+    },
+    "ui_visual": {
+      "label": "UI/UX, Visual Parity & Frontend Craft",
+      "criteria": "Best visual design fidelity, responsive/a11y frontend polish, multimodal inspection, and interactive UX turnaround.",
+      "primary": {
+        "provider": "antigravity",
+        "vendor": "google",
+        "model": "gemini-4-neon",
+        "alias": "gemini-4-neon",
+        "optionKey": "thought_level",
+        "defaultEffort": "medium",
+        "hardEffort": "high",
+        "escalateEffort": "xhigh",
+        "notes": "Medium ($1.90) for UI/prototypes; high ($3.74) for pixel-exact visual-parity. Never use low (44.1 cliff)."
+      },
+      "fallbacks": [
+        {
+          "provider": "antigravity",
+          "vendor": "google",
+          "model": "gemini-4-carbon",
+          "alias": "gemini-4-carbon",
+          "optionKey": "thought_level",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "notes": "Secondary Gemini frontier model."
+        },
+        {
+          "provider": "claudeAgent",
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-6",
+          "alias": "sonnet",
+          "optionKey": "effort",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "notes": "Cross-vendor UI fallback."
+        }
+      ]
+    },
+    "review_audit": {
+      "label": "Adversarial Review, Testing & Deep Audits",
+      "criteria": "Top cross-vendor analytical reasoning & bug-finding distinct from lead_systems vendor.",
+      "primary": {
+        "provider": "antigravity",
+        "vendor": "google",
+        "model": "gemini-4-neon",
+        "alias": "gemini-4-neon",
+        "optionKey": "thought_level",
+        "defaultEffort": "high",
+        "hardEffort": "high",
+        "escalateEffort": "xhigh",
+        "notes": "High (59.6 Index, $3.74) keeps 97% of xhigh (61.4, ~$7.00) without 158k+ thinking-token bloat."
+      },
+      "highRiskSecondAdversary": {
+        "provider": "codex",
+        "vendor": "openai",
+        "model": "gpt-6.3-astra",
+        "alias": "gpt-6.3-astra",
+        "optionKey": "reasoningEffort",
+        "defaultEffort": "high",
+        "contextSoftCapTokens": 220000,
+        "notes": "Added in parallel on auth, billing, destructive migrations, concurrency, and netcode diffs."
+      },
+      "fallbacks": [
+        {
+          "provider": "codex",
+          "vendor": "openai",
+          "model": "gpt-6.3-astra",
+          "alias": "gpt-6.3-astra",
+          "optionKey": "reasoningEffort",
+          "defaultEffort": "high",
+          "hardEffort": "high",
+          "contextSoftCapTokens": 220000,
+          "notes": "Primary cross-vendor reviewer whenever Google/Neon is the author."
+        },
+        {
+          "provider": "antigravity",
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "alias": "claude-opus-5-5",
+          "optionKey": "thought_level",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "notes": "Cross-vendor Anthropic reviewer on Antigravity quota."
+        },
+        {
+          "provider": "claudeAgent",
+          "vendor": "anthropic",
+          "model": "claude-sonnet-5-6",
+          "alias": "sonnet",
+          "optionKey": "effort",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "notes": "Cross-vendor Anthropic fallback."
+        },
+        {
+          "provider": "antigravity",
+          "vendor": "google",
+          "model": "gemini-4-carbon",
+          "alias": "gemini-4-carbon",
+          "optionKey": "thought_level",
+          "defaultEffort": "high",
+          "hardEffort": "high",
+          "notes": "Last-resort distinct model when other vendors are unavailable."
+        }
+      ]
+    }
+  }
+}

@@ -12,18 +12,21 @@ TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 echo "Installing global agent stack (verbatim pstack + T3 multi-model overlay) into: $STACK_DIR"
 
 # 1. Sync files into ~/.agent-stack (skip copy if running in-place)
-mkdir -p "$STACK_DIR/skills" "$STACK_DIR/hooks"
+mkdir -p "$STACK_DIR/skills" "$STACK_DIR/hooks" "$STACK_DIR/scripts"
 if [[ "$SCRIPT_DIR" != "$STACK_DIR" ]]; then
-  for f in .gitignore LICENSE RULES.md t3-pstack-adapter.md pstack-models.md README.md install.sh update-pstack.sh; do
+  for f in .gitignore LICENSE models.json RULES.md t3-pstack-adapter.md README.md install.sh update-pstack.sh; do
     cp "$SCRIPT_DIR/$f" "$STACK_DIR/$f"
   done
   cp "$SCRIPT_DIR/hooks/safety-guard.py" "$STACK_DIR/hooks/safety-guard.py"
-  chmod +x "$STACK_DIR/install.sh" "$STACK_DIR/update-pstack.sh" "$STACK_DIR/hooks/safety-guard.py"
+  cp "$SCRIPT_DIR/scripts/sync-models.py" "$STACK_DIR/scripts/sync-models.py"
+  chmod +x "$STACK_DIR/install.sh" "$STACK_DIR/update-pstack.sh" "$STACK_DIR/hooks/safety-guard.py" "$STACK_DIR/scripts/sync-models.py"
 
+  # Mirror overlay skills cleanly (removing renamed/removed overlay skills)
+  rm -rf "$STACK_DIR/skills"
+  mkdir -p "$STACK_DIR/skills"
   for skill_dir in "$SCRIPT_DIR"/skills/*; do
     [[ -d "$skill_dir" ]] || continue
     skill_name="$(basename "$skill_dir")"
-    rm -rf "$STACK_DIR/skills/$skill_name"
     cp -R "$skill_dir" "$STACK_DIR/skills/$skill_name"
   done
 
@@ -31,6 +34,9 @@ if [[ "$SCRIPT_DIR" != "$STACK_DIR" ]]; then
     cp -R "$SCRIPT_DIR/upstream-pstack" "$STACK_DIR/upstream-pstack"
   fi
 fi
+
+# Generate pstack-models.md and ACTIVE-ROLES.md from models.json
+python3 "$STACK_DIR/scripts/sync-models.py" "$STACK_DIR"
 
 if [[ ! -d "$STACK_DIR/upstream-pstack/skills" ]]; then
   echo "ERROR: Missing $STACK_DIR/upstream-pstack/skills. Run $STACK_DIR/update-pstack.sh first to clone upstream pstack." >&2
@@ -51,6 +57,21 @@ safe_symlink() {
     echo "  [$label] Backed up existing $dest"
   fi
   ln -s "$src" "$dest"
+}
+
+prune_stale_skill_links() {
+  local label="$1"
+  local dest_skills_dir="$2"
+  [[ -d "$dest_skills_dir" ]] || return 0
+  for link in "$dest_skills_dir"/*; do
+    [[ -L "$link" ]] || continue
+    local target
+    target="$(readlink "$link")"
+    if [[ "$target" == "$STACK_DIR/skills/"* || "$target" == "$STACK_DIR/upstream-pstack/skills/"* ]] && [[ ! -e "$link" ]]; then
+      rm "$link"
+      echo "  [$label] Removed stale skill symlink $(basename "$link")"
+    fi
+  done
 }
 
 link_skill_tree() {
@@ -187,6 +208,7 @@ fi
 safe_symlink "$STACK_DIR/pstack-models.md" "$CLAUDE_DIR/rules/pstack-models.md" "Claude Code"
 echo "  [Claude Code] Linked $CLAUDE_DIR/rules/pstack-models.md"
 
+prune_stale_skill_links "Claude Code" "$CLAUDE_DIR/skills"
 link_skill_tree "Claude Code" "$STACK_DIR/upstream-pstack/skills" "$CLAUDE_DIR/skills"
 link_skill_tree "Claude Code" "$STACK_DIR/skills" "$CLAUDE_DIR/skills"
 
@@ -246,7 +268,7 @@ else:
     print(f"  [Claude Code] {settings_path} already has safety-guard hook")
 PY
 
-# 5. Wire Codex (~/.codex) — active automatically once `codex login` is authenticated
+# 5. Wire Codex (~/.codex)
 mkdir -p "$CODEX_DIR"
 
 CODEX_RULES="$CODEX_DIR/AGENTS.md"
@@ -264,6 +286,7 @@ else
   echo "  [Codex] Backed up and appended rules to $CODEX_RULES"
 fi
 
+prune_stale_skill_links "Codex" "$CODEX_DIR/skills"
 link_skill_tree "Codex" "$STACK_DIR/upstream-pstack/skills" "$CODEX_DIR/skills"
 link_skill_tree "Codex" "$STACK_DIR/skills" "$CODEX_DIR/skills"
 
@@ -320,7 +343,8 @@ PY
 
 echo ""
 echo "Done! Global agent stack installed at $STACK_DIR"
+echo "  - Model roster SSOT: $STACK_DIR/models.json -> ACTIVE-ROLES.md + pstack-models.md"
 echo "  - Verbatim pstack: $STACK_DIR/upstream-pstack"
-echo "  - T3 overlay, rules & safety hook: $STACK_DIR/{RULES.md,t3-pstack-adapter.md,pstack-models.md,hooks/,skills/}"
 echo "  - Wired for: Antigravity (~/.gemini/config), Claude Code (~/.claude), and Codex (~/.codex)"
-echo "  - To update upstream pstack later: $STACK_DIR/update-pstack.sh"
+echo "  - Update upstream pstack: $STACK_DIR/update-pstack.sh"
+echo "  - Re-evaluate frontier models: run the 'model-refresh' skill in T3 Code"

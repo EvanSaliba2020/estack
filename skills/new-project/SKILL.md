@@ -3,24 +3,24 @@ name: new-project
 description: >-
   Scaffold a brand-new full-stack, game-dev, or hybrid repository from scratch
   into a verified walking skeleton with clean architecture, strict tooling,
-  AGENTS.md, and an initial Gemini Neon UI/HUD pass. Use when starting a new
-  project in an empty or newly created folder.
+  AGENTS.md, and an initial `ui_visual` UI pass. Use when starting a new project
+  in an empty or newly created folder.
 ---
 
 # New Project Greenfield Scaffold (`new-project`)
 
 Take an empty or freshly created directory from a short idea to a clean, tested, git-initialized **walking skeleton** ready for `/poteto-mode`.
 
-## Stage 1: Lock Stack & Day-0 Slice (Active Lead — Claude Opus, or Fallback Lead per `RULES.md`)
+## Stage 1: Lock Stack & Day-0 Slice (Active `lead_systems`)
 
 1. Check the directory (`ls -la`). If non-empty with an existing codebase, switch to `repo-init` instead.
-2. Call `orchestrator_capabilities` once to confirm active providers (`claudeAgent`, `antigravity`, and optional `codex`) and apply the fallback ladder in `~/.agent-stack/RULES.md` if Claude Opus is unavailable or capped.
+2. Read `~/.agent-stack/ACTIVE-ROLES.md` and call `orchestrator_capabilities` once to confirm active providers and apply fallback ladders if needed.
 3. Ask concise questions **only** for missing decisions that materially change the scaffold (skip anything already specified):
-   - **Kind**: Full-stack web app, web game (Canvas/Three.js/Phaser/Pixi), native/engine game (Godot, Bevy, Unity), or hybrid (multiplayer game + backend).
+   - **Kind**: Full-stack web app, web game, native/engine game, or hybrid.
    - **Preferred stack / engine / DB**: Propose crisp, fast-to-verify defaults if the user has no strong preference.
    - **Day-0 walking skeleton**: The smallest runnable vertical slice (e.g., 1 DB-backed API route + UI view, or 1 playable entity moving in a fixed-timestep loop with HUD).
 
-## Stage 2: Scaffold Clean Architecture (Active Lead)
+## Stage 2: Scaffold Clean Architecture (Active `lead_systems`)
 
 Initialize `git` and create the minimal, idiomatic project structure—avoiding bloated starter templates and speculative abstractions:
 
@@ -35,15 +35,15 @@ Initialize `git` and create the minimal, idiomatic project structure—avoiding 
 - **Canonical `AGENTS.md`** (under ~120 lines; do **not** create `CLAUDE.md`):
   - Overview, directory map, exact commands, architecture boundaries, verification/playtest path, and core invariants.
 
-## Stage 3: Initial Visual / Playable Pass (Gemini Neon)
+## Stage 3: Initial Visual / Playable Pass (Active `ui_visual`)
 
 When the project has a web UI or game visual layer:
-- If Claude Opus (or Codex) is leading, delegate to **Gemini Neon** (`antigravity` / `gemini-4-neon`, `thought_level: "medium"`, `role: "implementation"`) following `neon-ui-ux`. If **Gemini Neon** is already leading (fallback mode), execute this pass directly following `neon-ui-ux`:
+- Delegate to the active **`ui_visual`** model from `~/.agent-stack/ACTIVE-ROLES.md` (at `defaultEffort`, `role: "implementation"`) following `ui-ux`—or execute directly if the current thread is already running the `ui_visual` model:
   - **Full-stack**: Set up clean base design tokens, responsive layout shell, and loading/empty/error primitives.
-  - **Game dev**: Wire clean initial HUD/start overlay and, if helpful for quick playtesting, generate 1–2 crisp placeholder sprites/icons via `image-generator`.
+  - **Game dev**: Wire clean initial HUD/start overlay and, if helpful, generate 1–2 crisp placeholder sprites/icons via `image-generator`.
   - If web-based and browser checks are appropriate, verify the running app renders cleanly with zero console errors via T3's `preview_*` tools.
 
-## Stage 4: Prove It Works & Land Commit #1 (Active Lead)
+## Stage 4: Prove It Works & Land Commit #1 (Active `lead_systems`)
 
 1. Run the full verification suite documented in `AGENTS.md` (`typecheck`, `lint`, `test`, `build`) and record observed results.
 2. Create a clean initial commit (e.g., `chore: scaffold <project> walking skeleton`).

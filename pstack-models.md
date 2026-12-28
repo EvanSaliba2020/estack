@@ -1,8 +1,8 @@
-# pstack model configuration. One line per role. Delete a line to fall back to the skill default.
+# AUTO-GENERATED from models.json by scripts/sync-models.py — do not hand-edit.
+# Last evaluated: 2026-12-28
 # `inherit-parent` or `auto` as a value: the role runs on the parent chat model.
-# A value `<model> <effort>`, such as `opus medium`, works natively in Claude Code's `Agent` tool (`model` + `effort`).
-# Inside T3 Code, read ~/.agent-stack/t3-pstack-adapter.md: cross-vendor roles (`gemini-4-neon`, `gpt-6.3-astra`) MUST run via `delegate_task` rather than falling back to `inherit-parent`.
-# Tuned for peak performance-per-token (~40-55% lower token burn vs xhigh); escalate one tier only on failure/loops or critical security/architecture runs.
+# A value `<model> <effort>`, such as `opus medium`, works natively in Claude Code's `Agent` tool.
+# Inside T3 Code, read ~/.agent-stack/t3-pstack-adapter.md and ~/.agent-stack/ACTIVE-ROLES.md: cross-vendor roles MUST run via `delegate_task`.
 # defaults: 3
 # budget: medium (high)
 feature, refactoring: opus medium
