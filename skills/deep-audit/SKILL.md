@@ -9,7 +9,7 @@ description: >-
 
 # Deep Codebase Audit (`deep-audit`)
 
-Executed by the active **`review_audit`** model from `~/.agent-stack/ACTIVE-ROLES.md` (always a different vendor from `backend_systems`). Conduct a thorough, evidence-backed audit of a codebase or subsystem and hand back a prioritized action plan ready for execution.
+Use `scripts/route.py review_audit` with the actual author and permitted providers when delegation is allowed. Disclose reduced independence for a same-vendor review. Conduct a thorough, evidence-backed audit of a codebase or subsystem and hand back a prioritized action plan ready for execution.
 
 ## Scope Selection
 

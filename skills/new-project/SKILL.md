@@ -14,7 +14,7 @@ Take an empty or freshly created directory from a short idea to a clean, tested,
 ## Stage 1: Lock Stack & Day-0 Slice (`orchestrator`)
 
 1. Check the directory (`ls -la`). If non-empty with an existing codebase, switch to `repo-init` instead.
-2. Read `~/.agent-stack/ACTIVE-ROLES.md` and call `orchestrator_capabilities` once to confirm active providers and live failover ladders.
+2. Read `~/.agent-stack/ACTIVE-ROLES.md` and call `orchestrator_capabilities` once to confirm permitted providers and candidate models.
 3. Ask concise questions **only** for missing decisions that materially change the scaffold (skip anything already specified):
    - **Kind**: Full-stack web app, web game, native/engine game, or hybrid.
    - **Preferred stack / engine / DB**: Propose crisp, fast-to-verify defaults if the user has no strong preference.
@@ -22,7 +22,7 @@ Take an empty or freshly created directory from a short idea to a clean, tested,
 
 ## Stage 2: Scaffold Clean Architecture (Delegate to `backend_systems`, or Active Fallback)
 
-Delegate the core repo scaffold to the active **`backend_systems`** model from `ACTIVE-ROLES.md` (`defaultEffort`, auto-failing over if capped)—or execute directly if the current thread is already running `backend_systems`:
+Delegate the core repo scaffold to the active **`backend_systems`** model from `ACTIVE-ROLES.md` (`defaultEffort`, use the adapter for permitted retries)—or execute directly if the current thread is already running `backend_systems`:
 
 - **Tooling from commit #1**:
   - `.gitignore` (include `.agents/handoff.md` so local orchestration checkpoints never dirty commits), strict typecheck config (e.g. TypeScript `strict: true`, `cargo clippy`), linter/formatter, and runnable `dev`, `build`, `typecheck`, `lint`, and `test` scripts.

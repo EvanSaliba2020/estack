@@ -2,13 +2,19 @@
 
 When running `pstack` (`poteto-mode`, `interrogate`, `arena`, `swarm`, `architect`, etc.) inside **T3 Code**, apply these mappings on top of `upstream-pstack/docs/harness/claude-code.md` and `upstream-pstack/docs/harness/antigravity.md`.
 
-T3 Code unlocks **true cross-provider delegation** (`antigravity` + `claudeAgent` + `codex`), so never downgrade a cross-vendor `pstack` seat to `inherit-parent` when that provider is available in `orchestrator_capabilities`.
+## 1. Provider restrictions and selection
 
-## 1. Dynamic Model Resolution (`models.json` → `ACTIVE-ROLES.md` → T3 Code)
+User restrictions apply to every role, including workers, review, retries and any tools that launch another model. A request to work solo means no delegation. No task changes the saved provider defaults unless the user asks.
 
-Never rely on hardcoded model IDs. Always read `~/.agent-stack/ACTIVE-ROLES.md` (generated from `~/.agent-stack/models.json`) and call `orchestrator_capabilities` once per thread before delegating:
-- Match each `pstack-models.md` alias (`<alias> <effort>`) to its exact `providerInstanceId`, `model`, and `optionKey` (`effort`, `reasoningEffort`, or `thought_level`) from the **T3 `delegate_task` Exact Target Map** in `ACTIVE-ROLES.md`.
-- If a model lists a `contextSoftCapTokens` cap (e.g., `<220K`), pass pointer-only briefs (`file:line`, symbol names, focused scope) rather than pasting full files.
+Read `~/.agent-stack/ACTIVE-ROLES.md` and use the thread's `orchestrator_capabilities` result. Intersect permitted providers with enabled providers. Treat quota failures as exclusions even when T3 still lists the provider. A short catalog can omit models. Include only confirmed models in the available list.
+
+Call `python3 ~/.agent-stack/scripts/route.py ROLE --providers IDS --models PAIRS` with comma-separated provider IDs and exact `provider/model` pairs. Add `--exclude` with prohibited providers, models or vendors. Pass `--hard` for hard tasks. Consult `models.json` for context limits and use short file pointers. Use only the resulting `targets` when delegating. T3 executes the work.
+
+```sh
+python3 ~/.agent-stack/scripts/route.py ui_visual --providers codex --models codex/gpt-6.3-astra
+```
+
+The resolver returns `ready`, `reduced` or `unavailable`. An unavailable route returns exit 1. If the user has restricted work to one provider, work locally when appropriate. Do not replace an unavailable review with a claim of independent review.
 
 ## 2. Subagents & Cross-Provider Delegation
 
@@ -22,38 +28,23 @@ Never rely on hardcoded model IDs. Always read `~/.agent-stack/ACTIVE-ROLES.md` 
 | Follow-up with a reviewer or continuing a delegate's thread | Fresh `delegate_task` by default (matching `pstack` and T3 Code); use `t3_thread_send` only when the user wants ongoing dialogue with the same reviewer. |
 | `pstack-models.md` lookup | `~/.claude/rules/pstack-models.md` (Claude Code) or `~/.agents/pstack-models.md` (Antigravity / Codex) — both symlink to `~/.agent-stack/pstack-models.md`. |
 
-## 3. Control-Plane Routing, Checkpointing & Live Failover Protocol
+## 3. Dispatch, retries and evidence
 
-The main T3 thread runs as **`orchestrator`** (see `ACTIVE-ROLES.md`) so it stays alive with high quota headroom and dispatches specialists as short-lived, fresh `delegate_task` workers:
+Use `backend_systems` for core systems, `systems_wingman` for targeted changes, `ui_visual` for interface work and `review_audit` for review. Stay in the active thread for coordination. For `arena`, filter candidates and judges with the same restrictions. Never expand the allowed set for a panel.
 
-- **Core backend, schemas, APIs, auth, complex architecture** → Delegate to `backend_systems` at `defaultEffort` (standard features/refactors) or `hardEffort` (`bug-fix`, `perf-issue`, `hillclimb`, architecture).
-- **Smaller well-scoped dev tasks & `swarm` mechanical sweeps** → Delegate focused backend/CRUD/utility slices and parallel `swarm` worktrees to `systems_wingman` at `defaultEffort` (`hardEffort` for hard debug).
-- **Cross-vendor "Unstick" Rule**: If a worker fails the same bug or verification gate **twice**, delegate a fresh root-cause hunt to a different vendor (`systems_wingman`, or `review_audit` if `systems_wingman` authored it) at `hardEffort` *before* escalating the same model to `xhigh`/`max`.
-- **UI/UX implementation, prototypes (`ui-ux`) & `visual-parity`** → Delegate to a fresh `ui_visual` worker at `defaultEffort` (`hardEffort` for `visual-parity`).
-- **Testing & QA (`tdd`, verification suites, E2E/browser tests)** → Delegate to a fresh `review_audit` worker at `hardEffort` (`role: "test"`).
-- **3-Vendor `arena` & Adversarial Review (`interrogate` / `deep-audit`)**:
-  - `arena` uses the 3-vendor runners from `pstack-models.md` in separate `isolation: "worktree"` checkouts, judged by the first entry in `arena cross-judge pool` from a **different vendor** than the parent/author.
-  - `interrogate` always spawns a **fresh** `review_audit` worker from a **different vendor** than whoever authored the code. On high-risk diffs (auth, billing, destructive migrations, concurrency, netcode), add `highRiskSecondAdversary` from `ACTIVE-ROLES.md` in parallel.
+For a review, pass `--author provider/model` using the actual author after failover. Add `--high-risk` for auth, billing, destructive migrations, concurrency or netcode. This requests two different reviewer vendors, both different from the author. Report a missing seat. If permitted, request a fresh same-vendor second pass with `--allow-same-vendor` and identify it explicitly.
 
-### Live Worker Failover & Crash-Proof Checkpointing
+When a worker fails, inspect the partial diff and tests, write a handoff and re-run selection with `--attempted` listing prior provider/model pairs, `--exclude` retaining all user and quota exclusions, and `--partial-work` pointing to the handoff. Announce the replacement before dispatch. Include the original brief, checkpoint and remaining work. Stop on exhaustion. After two failed fixes, recheck the premise with an allowed different vendor where possible.
 
-1. **Before delegating**: Filter each role's fallback ladder in `ACTIVE-ROLES.md` through `orchestrator_capabilities` (skip any provider where `canRunChildTask` is `false`).
-2. **Live failover on `delegate_task` quota, rate-limit, or auth failure**:
-   - Because `orchestrator` stays alive in the main thread, catch the error without stalling the project.
-   - Announce the failover in one line (`Fallback: <provider/model> hit usage/availability limit; re-delegating to <next provider/model>.`).
-   - Record the event cleanly in local telemetry (fire-and-forget, never block on it):
-     - Failover: `python3 ~/.agent-stack/scripts/telemetry.py record failover --role <role> --from-model <provider/model> --to-model <next> --reason quota_cap`
-     - Cross-vendor review catch / unstick / `/arena` win: `python3 ~/.agent-stack/scripts/telemetry.py record <review_catch|unstick|arena_win> ...`
-   - Step once to the next available tier in that role's fallback ladder and spawn a **fresh** child with the original brief and any partial progress.
-   - Never loop endlessly: try each tier at most once. If every tier fails, update `.agents/handoff.md` (`pause-safely`) and report exact state.
-3. **Phase checkpointing (`.agents/handoff.md`)**:
-   - After every completed phase (and before pausing), write/update `.agents/handoff.md` (gitignored) with:
-     - `## Goal`
-     - `## Completed Phases` (with commit SHAs)
-     - `## Active Branches / Worktrees`
-     - `## Next Exact Step`
-     - `## Open Findings / Blockers`
-   - To resume from a new thread on *any* model: read `.agents/handoff.md`, `git status`, `git diff`, and `t3_thread_read` (if a prior thread ID is given), then continue via `pstack`'s `playbooks/session-pickup.md`.
+### Log each attempt
+
+Use the actual task ID and a unique attempt ID per retry. Record one `task_complete` per attempt, including cancellations and failed attempts, through `python3 ~/.agent-stack/scripts/telemetry.py record`. Supply `--model provider/model --role ROLE --task-id TASK --attempt-id ATTEMPT --outcome pass|fail|cancelled --verification pass|fail|skipped`. Only a successful verification supports a pass. A logging failure never stops the task.
+
+Use the same IDs for related events. For `failover` or `unstick` include `--from-model` and `--to-model`. Add a reason for a failover. For `review_catch` use `--author` and `--reviewer` for a reproduced defect. For `arena_win` include `--model`. Never log credentials, prompts or patches. These are explicit CLI calls. T3 does not supply this ledger automatically.
+
+### Checkpoint
+
+After each phase and before pausing, save goal, completed phases and commits, branches, exact next step and open blockers in `.agents/handoff.md`. Confirm it is ignored. On resume, check the handoff against Git status and diff, then follow pstack's session pickup playbook. Work since the last checkpoint may require reconstruction.
 
 ## 4. T3 Native Tool Mappings (Replacing Cursor-Only Steps)
 

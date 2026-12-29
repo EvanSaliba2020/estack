@@ -1,182 +1,92 @@
 #!/usr/bin/env python3
-"""Read-only pre-flight digest generator for weekly autonomous `stack-radar` runs.
-
-Never modifies files or pulls upstream automatically. Collects:
-  1. Upstream `pstack` commit delta (`HEAD..origin/main`)
-  2. `doctor.py` installation health status
-  3. 30-day local model scorecard & failover signals (`telemetry.py`)
-"""
+"""Inspect estack without applying updates. Use --skip-fetch to leave Git metadata untouched."""
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
-import importlib.util
 import json
+from pathlib import Path
 import subprocess
 import sys
-from pathlib import Path
-from typing import Any
+
+sys.dont_write_bytecode = True
+from doctor import check_install
+from telemetry import default_stack_dir, summary_for_stack
 
 
-def check_upstream_pstack(stack_dir: Path, skip_fetch: bool = False) -> dict[str, Any]:
-    up_dir = stack_dir / "upstream-pstack"
-    if not (up_dir / ".git").exists():
-        return {"ok": False, "error": f"Missing upstream repo at {up_dir}", "commits": [], "files": []}
+def check_upstream_pstack(stack_dir: Path, skip_fetch: bool = False) -> dict:
+    upstream = stack_dir / "upstream-pstack"
+    result = {"ok": False, "state": "unknown", "commits": [], "files": []}
+    if not (upstream / ".git").exists():
+        return dict(result, error="Upstream checkout missing.")
 
-    fetch_note = ""
+    def git(*args):
+        p = subprocess.run(["git", "-C", str(upstream), *args], capture_output=True,
+                           text=True, timeout=15, errors="replace")
+        if p.returncode:
+            raise ValueError(f"git {args[0]} failed with exit {p.returncode}")
+        return p.stdout.splitlines()
+
     if not skip_fetch:
         try:
-            p = subprocess.run(
-                ["git", "-C", str(up_dir), "fetch", "--quiet", "origin"],
-                capture_output=True,
-                text=True,
-                timeout=15,
-            )
-            if p.returncode != 0:
-                fetch_note = f"fetch skipped/failed: {(p.stderr or p.stdout).strip()}"
-        except Exception as exc:
-            fetch_note = f"fetch skipped: {exc}"
-
-    commits: list[str] = []
-    changed_files: list[str] = []
+            git("fetch", "--quiet", "origin")
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            return dict(result, state="fetch_failed", error=f"Fetch failed. Upstream status unknown. {exc}")
     try:
-        log_p = subprocess.run(
-            ["git", "-C", str(up_dir), "log", "--oneline", "HEAD..origin/main"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        if log_p.returncode == 0:
-            commits = [ln.strip() for ln in log_p.stdout.splitlines() if ln.strip()]
-        if commits:
-            diff_p = subprocess.run(
-                ["git", "-C", str(up_dir), "diff", "--name-only", "HEAD..origin/main"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            if diff_p.returncode == 0:
-                changed_files = [ln.strip() for ln in diff_p.stdout.splitlines() if ln.strip()]
-    except Exception as exc:
-        fetch_note = f"git inspect failed: {exc}"
-
-    return {
-        "ok": True,
-        "fetchNote": fetch_note,
-        "commits": commits,
-        "files": changed_files,
-    }
+        delta = "HEAD..origin/main"
+        commits = git("log", "--oneline", delta)
+        files = git("diff", "--name-only", delta) if commits else []
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return dict(result, state="history_unavailable",
+                    error=f"Cannot compare HEAD and origin/main. Check local history. {exc}")
+    return dict(result, ok=True, state="cached" if skip_fetch else "fetched", commits=commits, files=files)
 
 
-def check_doctor(stack_dir: Path) -> dict[str, Any]:
-    doc = stack_dir / "scripts" / "doctor.py"
-    if not doc.is_file():
-        return {"ok": False, "summary": "doctor.py missing", "failures": ["scripts/doctor.py missing"]}
-    p = subprocess.run(
-        [sys.executable, str(doc), str(stack_dir)],
-        capture_output=True,
-        text=True,
-        timeout=20,
-    )
-    failures = [ln.strip() for ln in p.stdout.splitlines() if ln.strip().startswith("[FAIL]")]
-    ok_count = sum(1 for ln in p.stdout.splitlines() if ln.strip().startswith("[OK"))
-    return {
-        "ok": p.returncode == 0,
-        "passed": ok_count,
-        "failures": failures,
-    }
-
-
-def check_telemetry(stack_dir: Path, days: int = 30) -> dict[str, Any]:
-    tel_script = stack_dir / "scripts" / "telemetry.py"
-    ledger = stack_dir / "telemetry.jsonl"
-    if not tel_script.is_file():
-        return {"totalEvents": 0, "counts": {}, "signals": [], "models": []}
-    spec = importlib.util.spec_from_file_location("estack_telemetry", str(tel_script))
-    if spec is None or spec.loader is None:
-        return {"totalEvents": 0, "counts": {}, "signals": [], "models": []}
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    events = mod.load_events(ledger, days=days)
-    return mod.summarize_events(events)
-
-
-def render_markdown(stack_dir: Path, upstream: dict[str, Any], doctor: dict[str, Any], tel: dict[str, Any]) -> str:
-    today = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    cfg = json.loads((stack_dir / "models.json").read_text(encoding="utf-8")) if (stack_dir / "models.json").is_file() else {}
-    last_eval = cfg.get("lastEvaluated", "unknown")
-
-    lines = [
-        f"# estack Weekly Radar Pre-Flight Digest ({today})",
-        "",
-        "## 1. Stack Health (`doctor.py`)",
-        f"- Status: **{'ALL CHECKS PASSED' if doctor['ok'] else 'ISSUES FOUND'}** ({doctor.get('passed', 0)} OK, {len(doctor.get('failures', []))} FAIL)",
-    ]
-    for f in doctor.get("failures", []):
-        lines.append(f"  - `{f}`")
-
-    lines.extend([
-        "",
-        "## 2. Upstream `pstack` Delta (`HEAD..origin/main`)",
-    ])
-    if not upstream.get("ok"):
-        lines.append(f"- {upstream.get('error')}")
+def render_markdown(upstream, doctor, tel):
+    today = dt.datetime.now(dt.timezone.utc).date()
+    status = "ALL CHECKS PASSED" if doctor["ok"] else "ISSUES FOUND"
+    lines = [f"# estack weekly digest · {today}", "", "## Installation",
+             f"**{status}** ({doctor['passed']}/{doctor['total']})"]
+    lines.extend(f"- {label}" for label in doctor["failures"])
+    lines.extend(["", "## Upstream pstack"])
+    if not upstream["ok"]:
+        lines.append(upstream["error"])
     else:
-        if upstream.get("fetchNote"):
-            lines.append(f"- Note: {upstream['fetchNote']}")
-        commits = upstream.get("commits") or []
+        if upstream["state"] == "cached":
+            lines.append("Offline result using cached origin/main. Remote freshness unknown.")
+        commits = upstream["commits"]
         if not commits:
-            lines.append("- Up to date (0 new upstream commits).")
+            lines.append("Up to date against the compared ref. No new commits.")
         else:
-            lines.append(f"- **{len(commits)} new commit(s)** available (run `update-pstack.sh` only after user approval):")
-            for c in commits[:15]:
-                lines.append(f"  - `{c}`")
-            files = upstream.get("files") or []
-            skill_changes = [f for f in files if f.startswith("skills/") or f.startswith("playbooks/")]
-            if skill_changes:
-                lines.append(f"- Touched skills/playbooks ({len(skill_changes)} files): " + ", ".join(f"`{x}`" for x in skill_changes[:12]))
-
-    c = tel.get("counts") or {}
-    lines.extend([
-        "",
-        f"## 3. Local Telemetry Scorecard (30d, models last evaluated `{last_eval}`)",
-        f"- Total events: **{tel.get('totalEvents', 0)}** (tasks={c.get('task_complete', 0)}, failovers={c.get('failover', 0)}, review_catches={c.get('review_catch', 0)}, unsticks={c.get('unstick', 0)}, arena_wins={c.get('arena_win', 0)})",
-    ])
-    signals = tel.get("signals") or []
-    if signals:
-        for s in signals:
-            lines.append(f"- Signal: {s}")
-    else:
-        lines.append("- No failover/anomaly signals triggered.")
-
-    lines.extend([
-        "",
-        "## Next Step",
-        "- Combine this pre-flight report with live harness release checks (`search_web`) and present an approve-or-skip digest. Do not modify `~/.agent-stack/` without explicit user approval.",
-        "",
-    ])
+            lines.append(f"{len(commits)} incoming commits. No changes applied.")
+            lines.extend(f"- {c}" for c in commits[:15])
+            lines.extend(f"- {f}" for f in upstream["files"][:12])
+    c = tel["coverage"]
+    lines.extend(["", "## Recorded activity over 30 days",
+                  f"{tel['totalEvents']} recorded events. {c['completed']}/{c['attempts']} logged attempts completed.",
+                  f"{c['passes']} passed, {c['fails']} failed, {c['cancelled']} cancelled, {c['unknown']} unknown.",
+                  f"{tel['counts']['failover']} failovers and {tel['crossVendor']['review_catch']} cross-vendor review findings.",
+                  "No assessment of unlogged work."])
+    lines.extend(f"- {signal}" for signal in tel["signals"])
     return "\n".join(lines)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate read-only weekly stack-radar pre-flight digest.")
-    parser.add_argument("stack_dir", nargs="?", default=str(Path.home() / ".agent-stack"))
-    parser.add_argument("--skip-fetch", action="store_true", help="Skip git fetch (offline/CI mode)")
-    parser.add_argument("--json", action="store_true", help="Output JSON instead of Markdown")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stack_dir", type=Path, nargs="?", default=default_stack_dir())
+    parser.add_argument("--skip-fetch", action="store_true", help="Compare cached Git history only")
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-
-    stack_dir = Path(args.stack_dir).expanduser().resolve()
-    upstream = check_upstream_pstack(stack_dir, skip_fetch=args.skip_fetch)
-    doctor = check_doctor(stack_dir)
-    tel = check_telemetry(stack_dir)
-
+    root = args.stack_dir.expanduser().resolve()
+    upstream = check_upstream_pstack(root, args.skip_fetch)
+    doctor = check_install(root)
+    telemetry = summary_for_stack(root)
     if args.json:
-        print(json.dumps({"upstream": upstream, "doctor": doctor, "telemetry": tel}, indent=2))
+        print(json.dumps(dict(upstream=upstream, doctor=doctor, telemetry=telemetry), indent=2))
     else:
-        print(render_markdown(stack_dir, upstream, doctor, tel))
-    return 0
+        print(render_markdown(upstream, doctor, telemetry))
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

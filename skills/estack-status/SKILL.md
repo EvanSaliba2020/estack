@@ -14,18 +14,8 @@ Generate and render an animated, interactive inline dashboard inside T3 Code usi
 
 ## Steps
 
-1. **Check live providers:**
-   - Use `orchestrator_capabilities` (already called in this thread, or call with `refresh: true` if the user asks to refresh provider health) to build the JSON array of `{id, name, live}` for `antigravity`, `claudeAgent`, and `codex` (where `live` is `canRunChildTask === true`).
-
-2. **Generate the interactive HTML dashboard:**
-   - Run `~/.agent-stack/scripts/render-status.py`:
-     ```bash
-     python3 ~/.agent-stack/scripts/render-status.py \
-       --workspace "$(pwd)" \
-       --providers '[{"id":"antigravity","name":"Antigravity","live":true},{"id":"claudeAgent","name":"Claude Code","live":true},{"id":"codex","name":"Codex","live":true}]' \
-       --out /tmp/estack-status.html
-     ```
-     *(Replace each `live` boolean with the real `canRunChildTask` status from step 1.)*
+1. Use the current `orchestrator_capabilities` result to list each provider's `id`, `live` (enabled for delegation), and confirmed model IDs in `models`. Omit unobserved providers. A short catalog is partial. Include `capped: true` for a reported quota failure and `lastSuccess` only for an observed successful request. Enabled status does not establish remaining quota.
+2. Run `python3 ~/.agent-stack/scripts/render-status.py --workspace . --providers '<JSON array>' --out /tmp/estack-status.html` with the observed data. Pass any user restrictions as comma-separated provider, vendor or model IDs to `--exclude`. For a Codex-only session, exclude every other provider. With no data the renderer shows unknown. The simulator uses the same resolver as the adapter. Select the actual author to inspect high-risk reviewer choices.
 
 3. **Preview and render inline:**
    - Call `html_preview({ path: "/tmp/estack-status.html" })` to verify layout and capture exact `contentHeight`.

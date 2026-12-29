@@ -4,13 +4,24 @@ Tracks dated architectural upgrades, pruned rules, and trends evaluated via `mod
 
 ---
 
+## 2026-12-28 · Reliability audit
+
+### Adopted
+- Use the local route resolver for explicit exclusions, retries, Codex-only work and independent review selection. The coordinating agent still owns dispatch.
+- Check Codex patches, enforce one timeout budget and report skipped verification separately.
+- Preserve personal settings on installation and removal. Share the doctor report with status and radar.
+- Require attempt IDs and explicit verification outcomes. Keep comparative savings unmeasured until a controlled trial.
+- Distinguish cached upstream history, missing refs and failed fetches.
+
+---
+
 ## 2026-12-28 (Feature Pack) - Secret-Leak Guard, Scorecard Telemetry, Opt-In Auto-Verify & Weekly Radar
 
 ### Adopted
 - **Secret-leak & commit guard in `hooks/safety-guard.py`**: Blocks staging sensitive files (`.env`, `.env.*` except `.env.example`/`.sample`/`.template`, `*.pem`, `*.key`, SSH keys, `credentials.json`), raw API tokens in shell commands (`ghp_`, `github_pat_`, `sk-ant-`, `sk-proj-`, `AKIA`, `AIza`, `xox*`, PEM private keys), and staged secret diffs on `git commit` across Antigravity, Claude Code, and Codex.
 - **Local model scorecard & failover ledger (`scripts/telemetry.py` + `estack-status` Scorecard tab)**: Appends structured local events (`failover`, `review_catch`, `unstick`, `arena_win`, `task_complete`) into gitignored `~/.agent-stack/telemetry.jsonl`, visualizes 30-day model reliability and recent events in `scripts/render-status.py`, and feeds real-world signals into `model-refresh`.
-- **Opt-in per-repo fast auto-verify hook (`hooks/verify-fast.py` + `scripts/setup-verify-hook.py`)**: Wired globally as a dormant `PostToolUse` hook across Antigravity, Claude Code, and Codex (no-ops in <15ms unless `.agents/verify-fast.json` exists in the repo). Opt in via `repo-init` or `setup-verify-hook.py` to bounce fast typecheck/lint failures directly back to the coding worker.
-- **Weekly autonomous `stack-radar` digest (`scripts/radar-digest.py` + T3 `schedule_task`)**: Pre-flight read-only digest combining `doctor.py`, upstream `pstack` commit deltas, and 30-day telemetry signals, scheduled weekly on Mondays at 09:00 in T3 Code (never auto-applies changes without user approval).
+- **Opt-in per-repo fast auto-verify hook (`hooks/verify-fast.py` + `scripts/setup-verify-hook.py`)**: Wired globally as a dormant `PostToolUse` hook across Antigravity, Claude Code, and Codex (inactive unless `.agents/verify-fast.json` exists in the repo). Opt in via `repo-init` or `setup-verify-hook.py` to bounce fast typecheck/lint failures directly back to the coding worker.
+- **Weekly autonomous `stack-radar` digest (`scripts/radar-digest.py` + T3 `schedule_task`)**: Pre-flight digest combining `doctor.py`, upstream `pstack` commit deltas, and 30-day telemetry signals, scheduled weekly on Mondays at 09:00 in T3 Code (never auto-applies changes without user approval).
 
 ---
 
@@ -37,15 +48,15 @@ Tracks dated architectural upgrades, pruned rules, and trends evaluated via `mod
 ### Adopted
 - **Control-Plane (`orchestrator`) vs. Worker-Plane (`backend_systems`, `systems_wingman`, `ui_visual`, `review_audit`) split**:
   - *Why*: Running a rate-limited flagship coder (`claude-opus-5-6` or `gpt-6.3-astra`) as the main thread caused live projects to stall when that provider hit its usage cap, and burned quota replaying 40-turn history.
-  - *Solution*: Put high-headroom, 1M-context `antigravity/gemini-4-neon` (`medium`, or `Orchestrator (Neon)`) in the always-on `orchestrator` seat dispatching fresh scoped `delegate_task` bursts to Opus 5.6 / Codex 6.3 Astra / fresh Neon—enabling true live failover when any worker caps out.
-- **Crash-proof disk checkpoint (`.agents/handoff.md`)**:
-  - *Why*: Guarantees zero-state-loss thread handoff in 10 seconds even if an orchestrator ever stops or T3 restarts.
+  - Use Gemini Neon as the default planner and delegate scoped work when permitted.
+- **Disk checkpoint (`.agents/handoff.md`)**:
+  - Recover the last saved phase and inspect the working tree after an interruption.
 - **Dynamic single-source model registry (`models.json` + `scripts/sync-models.py` + `model-refresh`)**:
   - *Why*: New frontier models can win any role without editing 5 files, while enforcing cross-vendor review diversity and Pareto effort defaults automatically.
 - **Ecosystem radar (`stack-radar`) + Prune-on-Upgrade rule (`/no-prose` + `/eval`)**:
   - *Why*: Keeps `estack` current with upstream `pstack`, harness releases, and verified agentic patterns while deleting rules that smarter models outgrow.
 - **Pareto effort defaults (`medium`/`high`, escalate only on failure) + GPT-6.3 Astra `<220K` context guardrail**:
-  - *Why*: ~40–55% lower thinking-token burn vs `xhigh` while keeping ~97% of coding/review benchmark accuracy; avoids Astra's 2× pricing cliff at 272K tokens.
+  - Start at medium or high effort and measure full-workflow cost before claiming savings.
 - **3-harness deterministic `PreToolUse` safety hook (`hooks/safety-guard.py`)**:
   - *Why*: Zero-token protection against catastrophic shell commands across Antigravity, Claude Code, and Codex.
 

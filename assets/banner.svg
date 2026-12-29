@@ -79,7 +79,7 @@
       <text x="79" y="17" text-anchor="middle" fill="#c4b5fd">Evolves With You</text>
 
       <rect x="168" y="0" width="142" height="26" rx="7" fill="#172038" stroke="#60a5fa" stroke-opacity="0.45" />
-      <text x="239" y="17" text-anchor="middle" fill="#93c5fd">Live Failover</text>
+      <text x="239" y="17" text-anchor="middle" fill="#93c5fd">Role Routing</text>
 
       <rect x="320" y="0" width="204" height="26" rx="7" fill="#172038" stroke="#34d399" stroke-opacity="0.45" />
       <text x="422" y="17" text-anchor="middle" fill="#6ee7b7">Works With 1 to 3 Providers</text>

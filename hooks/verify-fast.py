@@ -1,50 +1,99 @@
 #!/usr/bin/env python3
 """Opt-in per-repo PostToolUse fast verification hook for Antigravity, Claude Code, and Codex.
 
-Dormant by default (<15ms no-op) unless the edited repository contains
-`.agents/verify-fast.json`. When opted in, runs fast (<3s) typecheck/lint checks
-matching the edited file extension and feeds compiler errors right back to the
-worker before review.
+Dormant unless the edited repository contains .agents/verify-fast.json.
+timeoutSeconds limits the whole invocation, including edits across repositories.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Optional
+from time import monotonic
+from typing import Any, NamedTuple, Optional
 
 
-def find_repo_config(start_dir: Path) -> Optional[tuple[Path, Path]]:
+MAX_SECONDS = 15
+
+
+class Check(NamedTuple):
+    name: str
+    command: str
+    extensions: set[str]
+
+
+def find_repo_config(start_dir: Path) -> Optional[Path]:
+    if "\x00" in str(start_dir):
+        return None
     cur = start_dir.resolve()
     for candidate in (cur, *cur.parents):
         cfg = candidate / ".agents" / "verify-fast.json"
         if cfg.is_file():
-            return candidate, cfg
+            return cfg
         if (candidate / ".git").exists():
-            # Stop walking above the git root
             return None
     return None
 
 
-def extract_edited_path(payload: dict[str, Any]) -> str:
-    if isinstance(payload.get("toolCall"), dict):
-        args = payload["toolCall"].get("args") or {}
-        if isinstance(args, dict):
-            for key in ("Path", "TargetFile", "path", "file_path"):
-                val = args.get(key)
-                if isinstance(val, str) and val.strip():
-                    return val.strip()
+def edited_paths(payload: dict[str, Any]) -> set[Path]:
+    call = payload.get("toolCall")
+    args = call.get("args") if isinstance(call, dict) else None
     tool_input = payload.get("tool_input")
-    if isinstance(tool_input, dict):
-        for key in ("file_path", "path", "TargetFile"):
-            val = tool_input.get(key)
-            if isinstance(val, str) and val.strip():
-                return val.strip()
-    return ""
+    paths = set()
+    for fields in (args, tool_input):
+        if isinstance(fields, dict):
+            for key in ("Path", "TargetFile", "path", "file_path"):
+                value = fields.get(key)
+                if isinstance(value, str) and value.strip():
+                    paths.add(value.strip())
+                    break
+
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if isinstance(command, str):
+        lines = command.strip().splitlines()
+        if lines and lines[0] == "*** Begin Patch" and lines[-1] == "*** End Patch":
+            headers = ("*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: ")
+            for line in lines[1:-1]:
+                if line.startswith(headers):
+                    value = line.partition(": ")[2].strip()
+                    if value:
+                        paths.add(value)
+    return {Path(path) for path in paths if "\x00" not in path and Path(path).name}
+
+
+def load_checks(cfg_path: Path) -> tuple[Optional[list[Check]], float]:
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("enabled", True), bool):
+        raise ValueError("expected an object with an optional boolean enabled field")
+    if not cfg.get("enabled", True):
+        return None, MAX_SECONDS
+    timeout = cfg.get("timeoutSeconds", MAX_SECONDS)
+    if type(timeout) not in (int, float) or timeout <= 0 or not math.isfinite(timeout):
+        raise ValueError("timeoutSeconds must be a positive finite number")
+    if not isinstance(cfg.get("checks"), list):
+        raise ValueError("checks must be a list")
+
+    checks = []
+    for index, item in enumerate(cfg["checks"]):
+        if not isinstance(item, dict):
+            raise ValueError(f"checks[{index}] must be an object")
+        command = item.get("command")
+        if not isinstance(command, str) or not command.strip():
+            raise ValueError(f"checks[{index}] needs a command")
+        extensions = item.get("extensions", [])
+        if not isinstance(extensions, list) or any(
+            not isinstance(ext, str) or not ext.strip().lstrip(".") for ext in extensions
+        ):
+            raise ValueError(f"checks[{index}].extensions must be a list of extensions")
+        normalized = {"." + ext.strip().lstrip(".").lower() for ext in extensions}
+        checks.append(Check(str(item.get("name") or command), command.strip(), normalized))
+    return checks, timeout
 
 
 def trim_output(text: str, max_lines: int = 28, max_chars: int = 2200) -> str:
@@ -57,128 +106,130 @@ def trim_output(text: str, max_lines: int = 28, max_chars: int = 2200) -> str:
     return joined
 
 
-def run_checks(repo_root: Path, cfg_path: Path, edited_file: str = "", run_all: bool = False) -> Optional[str]:
-    try:
-        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    except Exception:
-        return None
-
-    if not isinstance(cfg, dict) or cfg.get("enabled", True) is False:
-        return None
-
-    checks = cfg.get("checks") or []
-    if not isinstance(checks, list) or not checks:
-        return None
-
-    timeout_s = int(cfg.get("timeoutSeconds") or 15)
-    ext = Path(edited_file).suffix.lower() if edited_file else ""
-
-    failures: list[str] = []
-    for chk in checks:
-        if not isinstance(chk, dict):
-            continue
-        cmd = str(chk.get("command") or "").strip()
-        if not cmd:
-            continue
-        name = str(chk.get("name") or cmd)
-        exts = chk.get("extensions") or []
-        if not run_all and exts and ext:
-            norm_exts = {str(e).lower() if str(e).startswith(".") else f".{str(e).lower()}" for e in exts}
-            if ext not in norm_exts:
-                continue
-        elif not run_all and exts and not ext:
-            continue
-
+def run_command(command: str, root: Path, deadline: float) -> tuple[int, str]:
+    with subprocess.Popen(
+        command, shell=True, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, errors="replace", start_new_session=os.name != "nt",
+    ) as proc:
         try:
-            proc = subprocess.run(
-                cmd,
-                shell=True,
-                cwd=str(repo_root),
-                capture_output=True,
-                text=True,
-                timeout=timeout_s,
-            )
+            output, _ = proc.communicate(timeout=deadline - monotonic())
         except subprocess.TimeoutExpired:
-            failures.append(f"[{name}] timed out after {timeout_s}s: `{cmd}`")
-            continue
-        except Exception as exc:
-            failures.append(f"[{name}] failed to execute `{cmd}`: {exc}")
-            continue
+            if os.name == "nt":
+                try:
+                    subprocess.run(
+                        ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1,
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+                proc.kill()
+            else:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            raise
+        return proc.returncode, output
 
-        if proc.returncode != 0:
-            combined = "\n".join(part for part in (proc.stdout, proc.stderr) if part and part.strip())
-            trimmed = trim_output(combined) or f"exited with code {proc.returncode}"
-            failures.append(f"[{name}] `{cmd}` failed (exit {proc.returncode}):\n{trimmed}")
 
-    if not failures:
-        return None
-    return "\n\n".join(failures)
+def run_checks(repos: dict[Path, set[str]], started: float, manual: bool) -> tuple[int, list[str]]:
+    deadline = started + MAX_SECONDS
+    failures = []
+    pending = []
+    for cfg_path, changed in repos.items():
+        try:
+            checks, seconds = load_checks(cfg_path)
+        except (OSError, ValueError, OverflowError) as exc:
+            failures.append(f"Invalid configuration {cfg_path}: {exc}")
+            continue
+        if checks is None:
+            if manual:
+                print(f"verify-fast skipped ({cfg_path}): disabled")
+            continue
+        if not manual and not changed:
+            print(f"verify-fast skipped ({cfg_path}): no recognized edit paths", file=sys.stderr)
+            continue
+        matches = [c for c in checks if manual or not c.extensions or c.extensions & changed]
+        if not matches:
+            reason = "no matching checks" if checks else "no checks configured"
+            print(f"verify-fast skipped ({cfg_path}): {reason}", file=sys.stdout if manual else sys.stderr)
+            continue
+        deadline = min(deadline, started + seconds)
+        pending.extend((cfg_path.parent.parent, check) for check in matches)
+
+    completed = 0
+    for root, check in pending:
+        label = f"{root} [{check.name}]"
+        if monotonic() >= deadline:
+            failures.append(f"{label} verify-fast timed out before running this check")
+            break
+        try:
+            code, output = run_command(check.command, root, deadline)
+        except subprocess.TimeoutExpired:
+            failures.append(f"{label} timed out within the shared {deadline - started:g}s budget")
+            break
+        except (OSError, ValueError) as exc:
+            failures.append(f"{label} failed to execute `{check.command}`: {exc}")
+            continue
+        completed += 1
+        if code:
+            message = trim_output(output) or f"exited with code {code}"
+            failures.append(f"{label} `{check.command}` failed (exit {code}):\n{message}")
+
+    return completed, failures
 
 
 def main() -> int:
+    started = monotonic()
     if len(sys.argv) > 1 and sys.argv[1] in ("--run-all", "-h", "--help"):
         parser = argparse.ArgumentParser(description="Run .agents/verify-fast.json checks manually.")
         parser.add_argument("--run-all", action="store_true", help="Run all configured checks for the repo")
         parser.add_argument("repo_dir", nargs="?", default=".", help="Repository directory")
         args = parser.parse_args()
-        found = find_repo_config(Path(args.repo_dir))
-        if not found:
-            print("No .agents/verify-fast.json found (opt-in disabled for this repo).")
+        cfg = find_repo_config(Path(args.repo_dir))
+        if not cfg:
+            print("verify-fast skipped: no .agents/verify-fast.json found (opt-in disabled for this repo).")
             return 0
-        repo_root, cfg_path = found
-        err = run_checks(repo_root, cfg_path, run_all=True)
-        if err:
-            print(err, file=sys.stderr)
+        completed, failures = run_checks({cfg: set()}, started, manual=True)
+        if failures:
+            print("\n\n".join(failures), file=sys.stderr)
             return 1
-        print(f"verify-fast OK ({cfg_path})")
+        if completed:
+            print(f"verify-fast OK ({cfg})")
         return 0
 
-    raw = sys.stdin.read().strip()
-    if not raw:
-        return 0
     try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError:
-        return 0
-
+        payload = json.load(sys.stdin)
+    except ValueError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
     is_antigravity = isinstance(payload.get("toolCall"), dict)
+    failures = []
+    if not payload.get("error"):
+        cwd = Path(payload["cwd"]) if isinstance(payload.get("cwd"), str) else Path.cwd()
+        paths = edited_paths(payload)
+        repos: dict[Path, set[str]] = {}
+        for path in sorted(paths):
+            cfg = find_repo_config((cwd / path).parent)
+            if cfg:
+                repos.setdefault(cfg, set()).add(path.suffix.lower())
+        if not paths:
+            cfg = find_repo_config(cwd)
+            if cfg:
+                repos[cfg] = set()
+        if repos:
+            _, failures = run_checks(repos, started, manual=False)
 
-    # Skip if the tool call itself errored
-    if payload.get("error"):
+    if not failures:
         if is_antigravity:
             print("{}")
         return 0
 
-    edited_file = extract_edited_path(payload)
-    cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else os.getcwd()
-
-    start_dir = Path(cwd)
-    if edited_file:
-        ep = Path(edited_file)
-        if not ep.is_absolute():
-            ep = start_dir / ep
-        if ep.parent.exists():
-            start_dir = ep.parent
-
-    found = find_repo_config(start_dir)
-    if not found:
-        if is_antigravity:
-            print("{}")
-        return 0
-
-    repo_root, cfg_path = found
-    err = run_checks(repo_root, cfg_path, edited_file=edited_file, run_all=False)
-    if not err:
-        if is_antigravity:
-            print("{}")
-        return 0
-
-    msg = f"File edit applied, but fast auto-verify (.agents/verify-fast.json) FAILED:\n{err}"
+    msg = "File edit applied, but fast auto-verify (.agents/verify-fast.json) FAILED:\n" + "\n\n".join(failures)
     if is_antigravity:
         print(json.dumps({"overwriteResult": msg}))
         return 0
-
-    # Claude Code & Codex PostToolUse: stderr + exit code 2 feeds errors directly to the model
     print(msg, file=sys.stderr)
     return 2
 

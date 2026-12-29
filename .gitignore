@@ -6,3 +6,6 @@ telemetry.jsonl
 
 .DS_Store
 *.bak.*
+
+.agents/handoff.md
+__pycache__/

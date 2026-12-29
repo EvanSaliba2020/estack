@@ -115,7 +115,10 @@ def detect_checks(repo_root: Path) -> list[dict[str, Any]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Configure opt-in .agents/verify-fast.json for a repository.")
+    parser = argparse.ArgumentParser(
+        description="Configure opt-in .agents/verify-fast.json for a repository.",
+        epilog="timeoutSeconds is shared by all matching checks and repositories, up to 15 seconds.",
+    )
     parser.add_argument("repo_dir", nargs="?", default=".", help="Path to repository root")
     parser.add_argument("--force", action="store_true", help="Overwrite existing .agents/verify-fast.json")
     parser.add_argument("--dry-run", action="store_true", help="Print detected config without writing")
@@ -145,6 +148,8 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {out_path} with {len(checks)} check(s): {[c['name'] for c in checks]}")
+    if not checks:
+        print("verify-fast skipped: no checks detected. Add checks to the configuration to enable verification.")
     return 0
 
 

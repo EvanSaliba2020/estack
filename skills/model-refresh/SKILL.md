@@ -21,6 +21,8 @@ Keep `estack` automatically aligned with the best-performing, most token-efficie
    - `lastEvaluated` date and currently assigned `primary` + `fallbacks` per role.
    - Newly available models in `orchestrator_capabilities` not yet in `models.json`, plus any assigned models now unavailable or deprecated.
 
+Check coverage, missing IDs, unknown outcomes and conflicts before using the scorecard. It covers logged attempts only. Do not use sparse data or model benchmark scores to claim whole-workflow savings. Respect provider restrictions during any trials.
+
 ### 2. Research Independent Benchmarks & Effort Pareto Curves
 
 For every candidate frontier model (new releases + incumbents), search independent benchmarks (`search_web`):
@@ -33,7 +35,7 @@ For every candidate frontier model (new releases + incumbents), search independe
 ### 3. Enforce Stack Invariants
 
 When ranking candidates into the 5 roles:
-- **Control-plane resilience**: `orchestrator.primary` must prioritize high quota headroom, large context, and low cached-input burn so it never stalls mid-project and can live-failover delegated workers.
+- **Control-plane resilience**: `orchestrator.primary` must prioritize high quota headroom, large context, and low cached-input burn to reduce interruptions.
 - **Cross-vendor review invariant (`requireCrossVendorReview: true`)**: `review_audit.primary` MUST be a **different vendor** from `backend_systems.primary`.
 - **Cross-vendor wingman preference**: Prefer a **different vendor** from `backend_systems` for `systems_wingman` (for unstick debugging and true 3-vendor `arena` runs).
 - **Pareto effort rule (`neverDefaultMaxEffort: true`)**: Pick the knee of the performance-vs-cost curve (`defaultEffort` for everyday work, `hardEffort` for hard bugs/reviews, `escalateEffort` only on failure). Never default to `max` or `ultra`.
@@ -56,5 +58,5 @@ Once approved:
    python3 ~/.agent-stack/scripts/sync-models.py ~/.agent-stack
    ~/.agent-stack/install.sh
    ```
-   This validates invariants and atomically regenerates `pstack-models.md` and `ACTIVE-ROLES.md` across Antigravity, Claude Code, and Codex.
+   This validates entries and stages both outputs with rollback on write errors. Check `pstack-models.md` and `ACTIVE-ROLES.md` using `python3 ~/.agent-stack/scripts/doctor.py` after syncing.
 4. Offer to commit and push the updated files to the user's `estack` GitHub repo.

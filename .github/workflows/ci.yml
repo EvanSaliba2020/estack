@@ -23,6 +23,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Load pstack for disposable install tests
+        run: git clone --depth 1 https://github.com/backnotprop/pstack.git upstream-pstack
+
+      - name: Test verification, routing, personal settings and removal
+        run: python -B -m unittest discover -s tests -v
+
       - name: Validate skills, SVGs, models.json policy, and safety-guard
         shell: python
         run: |
@@ -96,9 +102,9 @@ jobs:
                   ["review_catch", "--author", "claudeAgent/claude-opus-5-6", "--reviewer", "antigravity/gemini-4-neon", "--severity", "high", "--category", "security"],
                   ["unstick", "--from-model", "claudeAgent/claude-opus-5-6", "--to-model", "codex/gpt-6.3-astra", "--role", "bug-fix"],
                   ["arena_win", "--model", "claudeAgent/claude-opus-5-6", "--runners", "opus,astra,neon"],
-                  ["task_complete", "--model", "claudeAgent/claude-opus-5-6", "--role", "backend_systems", "--outcome", "pass"],
+                  ["task_complete", "--model", "claudeAgent/claude-opus-5-6", "--role", "backend_systems", "--outcome", "pass", "--verification", "pass"],
               ):
-                  r = subprocess.run([sys.executable, "scripts/telemetry.py", "--ledger", str(ledger), "record", *extra], capture_output=True, text=True, check=True)
+                  r = subprocess.run([sys.executable, "scripts/telemetry.py", "--ledger", str(ledger), "record", *extra, "--task-id", "ci", "--attempt-id", "1"], capture_output=True, text=True, check=True)
               s = subprocess.run([sys.executable, "scripts/telemetry.py", "--ledger", str(ledger), "summary", "--json"], capture_output=True, text=True, check=True)
               sdata = json.loads(s.stdout)
               assert sdata["totalEvents"] == 5 and sdata["counts"]["failover"] == 1 and sdata["counts"]["review_catch"] == 1
@@ -140,30 +146,34 @@ jobs:
 
           print("Core validations passed.")
 
-      - name: Clone upstream pstack and test Unix install / doctor / uninstall
+      - name: Test Unix install / doctor / uninstall
         if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
-          bash -n install.sh update-pstack.sh uninstall.sh
-          git clone --depth 1 https://github.com/backnotprop/pstack.git upstream-pstack
+          for script in install.sh update-pstack.sh uninstall.sh; do bash -n "$script"; done
+          git check-ignore -q .agents/handoff.md
+          python3 -B scripts/sync-models.py
+          git diff --exit-code -- ACTIVE-ROLES.md pstack-models.md
           TEST_HOME="$(mktemp -d)"
           HOME="$TEST_HOME" ./install.sh
           HOME="$TEST_HOME" ./install.sh
           HOME="$TEST_HOME" python3 "$TEST_HOME/.agent-stack/scripts/doctor.py" "$TEST_HOME/.agent-stack"
           HOME="$TEST_HOME" python3 "$TEST_HOME/.agent-stack/scripts/render-status.py" --stack-dir "$TEST_HOME/.agent-stack" --workspace "$TEST_HOME/.agent-stack" --out "$TEST_HOME/status.html"
           test -s "$TEST_HOME/status.html"
+          sed -n '/^<script>$/,/^<\/script>$/p' "$TEST_HOME/status.html" | sed '1d;$d' | node --check
           HOME="$TEST_HOME" python3 "$TEST_HOME/.agent-stack/scripts/radar-digest.py" "$TEST_HOME/.agent-stack" --skip-fetch > "$TEST_HOME/digest.md"
           test -s "$TEST_HOME/digest.md"
           HOME="$TEST_HOME" "$TEST_HOME/.agent-stack/uninstall.sh"
+          test ! -L "$TEST_HOME/.codex/AGENTS.md"
+          test ! -L "$TEST_HOME/.agents/pstack-models.md"
           rm -rf "$TEST_HOME"
 
-      - name: Clone upstream pstack and test Windows install / doctor / uninstall
+      - name: Test Windows install / doctor / uninstall
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          git clone --depth 1 https://github.com/backnotprop/pstack.git upstream-pstack
           $TestHome = Join-Path $env:RUNNER_TEMP "estack-test-home"
           New-Item -ItemType Directory -Force -Path $TestHome | Out-Null
           $env:HOME = $TestHome
@@ -179,3 +189,6 @@ jobs:
           python "$env:AGENT_STACK_DIR\scripts\radar-digest.py" "$env:AGENT_STACK_DIR" --skip-fetch | Out-Null
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "$env:AGENT_STACK_DIR\uninstall.ps1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path (Join-Path $TestHome ".codex\AGENTS.md")) { throw "Codex instructions remain" }
+          if (Test-Path (Join-Path $TestHome ".agents\pstack-models.md")) { throw "Shared model link remains" }

@@ -24,44 +24,21 @@
 
 `estack` is a global configuration for AI coding tools in [T3 Code](https://t3.codes). You install it once on your machine, and it applies to every repository you open.
 
-It combines Lauren Tan's verbatim [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) playbooks with a role-based setup across Antigravity (Gemini), Claude Code, and Codex. One long-context orchestrator runs your main chat and dispatches short, focused tasks to coding, UI, and review models.
-
-- **Evolves on your terms.** `estack` checks for stronger models and new workflow practices when you ask, shows a comparison, and waits for your approval before changing anything.
-- **Keeps running when quotas run out.** If Claude or Codex hits a usage limit mid-feature, the orchestrator thread stays alive and hands the slice to the next available model.
-- **Checks code with a second model.** A different vendor reviews diffs and runs real tests, while a local safety hook blocks destructive shell commands at zero token cost.
-
----
+It combines Lauren Tan's verbatim [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) playbooks with a role-based setup across Antigravity (Gemini), Claude Code, and Codex. The active thread can delegate scoped work, verify it locally and save a handoff. A Python resolver selects eligible models. T3 and the coordinating agent handle dispatch and retries.
 
 ## Requirements and alternatives
 
-### Base requirements
+Use Git, Python 3.9 or newer and macOS, Linux, WSL2 or Windows PowerShell. The Unix scripts use `python3`. T3 Code provides cross-provider delegation. Standalone tools can use the installed rules, skills and hooks.
 
-- macOS, Linux, or Windows (PowerShell or WSL2) with `git` and `python3` or `python`.
-- [T3 Code](https://t3.codes) for cross-provider delegation in one thread. Standalone Claude Code, Antigravity, and Codex CLIs also load the rules, skills, and safety hook.
+| Permitted providers | What to expect |
+| :--- | :--- |
+| All three | The default planner is Gemini Neon. Claude Opus handles core backend work. Codex handles scoped work. Review selection depends on the actual author. |
+| Any two | The resolver filters candidates by provider and model. Two providers can share a model vendor. |
+| Codex only | Astra can plan, implement UI and backend changes, and run checks. A fresh same-vendor pass must be identified as such. |
+| Claude Code only | The available Claude models can cover implementation. The same review limitation applies. |
+| Antigravity only | Independent review depends on the availability of models from different vendors. |
 
-### Recommended setup
-
-`estack` works best when all 3 frontier providers are signed in inside T3 Code. Each provider handles the work it scores highest on and backs up the others:
-
-1. **Gemini Neon** via Antigravity. Runs the main orchestrator thread (1M context window and high quota headroom), builds frontend UI, and runs code reviews.
-2. **Claude Opus 5.6** via Claude Code. Writes backend APIs, database schemas, auth, and core application logic.
-3. **GPT-6.3 Astra** via Codex. Handles smaller tasks, parallel file sweeps, backup backend coding when Claude hits a limit, and second-opinion reviews on risky changes.
-
-### Alternatives if you do not have all 3
-
-You do not need to edit config files to use fewer providers. `estack` checks `orchestrator_capabilities` at runtime and routes around any provider that is signed out or disabled.
-
-| Providers you have | How `estack` runs | Tradeoffs |
-| :--- | :--- | :--- |
-| **All 3** (Neon, Opus 5.6, Astra) | Neon orchestrates and handles UI and reviews. Opus writes core backend code. Astra takes small tasks, parallel sweeps, and live failover. | Highest reliability and longest quota life across all providers. |
-| **Antigravity + Claude Code** | Neon orchestrates, builds UI, and reviews. Opus writes backend code. Antigravity's hosted Claude Opus 5.5 acts as the backup coder. | Full cross-vendor review without needing Codex. Less parallel offload for small tasks. |
-| **Antigravity + Codex** | Neon orchestrates, builds UI, and reviews. GPT-6.3 Astra writes backend code and runs parallel tasks. Antigravity's hosted Opus 5.5 acts as backup. | Full cross-vendor review without a Claude Code subscription. |
-| **Antigravity only** (Pro or Ultra) | Neon orchestrates, writes code, and builds UI. Antigravity's hosted Claude Opus 5.5 or Sonnet 5.5 handles cross-vendor review or backup coding on the same plan. | Lowest-cost single subscription that still gives you two distinct model families. |
-| **Claude Code only** or **Codex only** | Runs all playbooks on your single provider and spawns fresh isolated subagents for reviews. | You keep all 60+ `pstack` playbooks, safety hooks, and token-saving effort defaults, without cross-vendor review. |
-
-You can start with 1 or 2 providers and add more later. When you sign into another provider in T3 Code, `estack` picks it up automatically.
-
----
+To restrict a task, say “Use only Codex, including retries and reviews.” This leaves saved defaults unchanged. A provider listed as enabled can still be out of quota.
 
 ## Quick start
 
@@ -81,53 +58,63 @@ git clone https://github.com/EvanSaliba2020/estack.git "$HOME\.agent-stack"
 powershell -ExecutionPolicy Bypass -File "$HOME\.agent-stack\update-pstack.ps1"
 ```
 
-`update-pstack` clones upstream [`backnotprop/pstack`](https://github.com/backnotprop/pstack) into `~/.agent-stack/upstream-pstack` (ignored by git) and runs the installer. Existing files in `~/.claude/`, `~/.gemini/config/`, and `~/.codex/` are backed up with a `.bak.<timestamp>` suffix before any change. On Windows, skill folders use directory junctions so Admin rights and Developer Mode are not required. If Windows blocks single-file symlinks, `install.ps1` copies those files instead; re-run `install.ps1` after editing `RULES.md` or `models.json`, or turn on Developer Mode for live links.
+`update-pstack` clones [upstream pstack](https://github.com/backnotprop/pstack) into the ignored `upstream-pstack` directory. The [installer](./scripts/manage.py) registers links, rule imports and hooks. It records managed links in `~/.agents/estack-links.json`, backs up changed settings and retains displaced links as `.bak.estack` until removal. If a separate source checkout drops a previously copied skill, the next install moves it to a timestamped backup under `~/.agent-stack/.agents/`. Windows can use directory junctions and file copies. Re-run installation after updates to refresh copies and embedded rules.
 
-To verify your installation at any time, run `python3 ~/.agent-stack/scripts/doctor.py`. To remove all `estack` links and hooks cleanly without touching your other settings, run `~/.agent-stack/uninstall.sh` (macOS/Linux) or `powershell -ExecutionPolicy Bypass -File "$HOME\.agent-stack\uninstall.ps1"` (Windows).
+Run `python3 ~/.agent-stack/scripts/doctor.py` for checks or add `--json` for the report consumed by the dashboard and digest. To remove the managed entries, use `~/.agent-stack/uninstall.sh` or `powershell -ExecutionPolicy Bypass -File "$HOME\.agent-stack\uninstall.ps1"`. The checkout stays in place.
 
 ---
 
 ## Evolves with you
 
-AI models and coding workflows change every few months. `estack` is structured so you can upgrade it cleanly without rewriting your setup from scratch, and you approve every change before it touches disk.
+[models.json](./models.json) holds the role priorities. Run `model-refresh` to evaluate changes. [sync-models.py](./scripts/sync-models.py) validates the entries and renders both generated files before replacing them. It restores previous output on a failed replacement. Doctor compares both files with the registry. The saved model of an existing T3 project is a separate setting.
 
-- **One file controls all model choices.** Model IDs live in [`models.json`](./models.json), not scattered across rules. When a new Claude, Gemini, or GPT model releases, run `model-refresh`. It checks which models are live in T3 Code, compares coding and token-cost benchmarks, shows a before-and-after table, and updates all 3 tools only after you confirm.
-- **Ecosystem checks on your schedule.** Run `stack-radar` to check new commits in upstream `pstack`, release notes for T3 Code, Claude Code, Antigravity, and Codex, and verified engineering practices. It sorts findings into Adopt Now, Test First (with `pstack`'s `/eval`), Prune, or Pass.
-- **Learns from your projects and drops old rules.** Run `/reflect` after a hard task to save a workflow that worked, `/correct` to replace repeated prompt fixes with a test or hook, and `/no-prose` to delete older instructions that smarter models no longer need.
-- **Full decision log.** [`EVOLUTION.md`](./EVOLUTION.md) records the date and reason for every model switch, rule deletion, and skipped trend.
+Use `stack-radar` to check upstream updates and [EVOLUTION.md](./EVOLUTION.md) for decisions. The default digest fetches Git metadata without applying changes. Use `--skip-fetch` for cached results. Missing history or a fetch failure leaves freshness unknown.
 
 ---
 
 ## How it works
 
-Putting an expensive coding model in charge of a 40-turn chat burns quota fast because every turn replays the whole conversation history. If that model hits its cap, the whole session stops.
-
-`estack` separates the main coordinating thread from the coding workers:
+Each role has an ordered list of candidates. [route.py](./scripts/route.py) filters it by enabled providers, permitted models, exclusions and previous attempts. The agent passes any partial work to the next worker. If no permitted worker remains, the agent saves a checkpoint.
 
 ```mermaid
 flowchart TD
-    U["You (Main T3 Code Thread)"] --> O["Orchestrator (Gemini Neon at medium)\n1M context, saves .agents/handoff.md"]
+    U["You (Main T3 Code Thread)"] --> O["Orchestrator (Gemini Neon at medium)\nsaves .agents/handoff.md"]
 
     O --> B["Backend and core systems\nClaude Opus 5.6 (medium or high)\nArchitecture, database, auth, APIs"]
     O --> W["Systems wingman\nCodex GPT-6.3 Astra (medium or high)\nSmall tasks, parallel sweeps, unstick"]
     O --> UI["UI and frontend\nFresh Gemini Neon (medium or high)\nLayouts, accessibility, browser checks"]
 
     B -. "Usage cap hit" .-> W
-    W -. "Usage cap hit" .-> FB["Next available fallback\nAntigravity Opus 5.5, Sonnet, or Neon"]
+    W -. "Usage cap hit" .-> FB["Next permitted candidate or checkpoint"]
 
-    B --> R["Independent reviewer (different vendor)\nReal tests and /interrogate bug hunt"]
+    B --> R["Independent review when available\nReal tests and /interrogate bug hunt"]
     W --> R
     UI --> R
 
     R --> S["Orchestrator: verify, update .agents/handoff.md, commit"]
-    G["Local safety hook (hooks/safety-guard.py)\nBlocks rm -rf /, force-push to main, DROP DATABASE"] -. "Checks every shell command" .-> S
+    G["Local safety hook (hooks/safety-guard.py)\nBlocks rm -rf /, force-push to main, DROP DATABASE"] -. "Checks matching tool events" .-> S
 ```
 
-Three mechanisms keep token spend down and sessions reliable:
+### Check a route without calling a model
 
-1. **Fresh worker contexts.** Opus and Codex run as short, focused `delegate_task` calls instead of long chat histories.
-2. **Tuned thinking effort.** Benchmarks on Claude Opus 5.6 and Gemini 4 Neon show `medium` and `high` deliver around 97% of `xhigh` accuracy at roughly 40% to 55% lower token cost. Roles start at `medium` or `high` and only step up if a check fails.
-3. **Local phase checkpoints.** After each phase, the orchestrator updates `.agents/handoff.md` (gitignored) with completed commits, active branches, and the next step. If a machine restarts or a provider goes down, open any new thread and say "Resume from `.agents/handoff.md`."
+```sh
+python3 ~/.agent-stack/scripts/route.py ui_visual --providers codex --models codex/gpt-6.3-astra
+python3 ~/.agent-stack/scripts/route.py review_audit --providers codex --author codex/gpt-6.3-astra --allow-same-vendor
+```
+
+For reviews, supply the actual `--author provider/model`. Use `--high-risk` to request two distinct reviewer vendors. The result reports missing seats. A same-vendor second pass requires an explicit opt-in. For retries, supply `--attempted` and `--exclude` as comma-separated lists. See the [T3 adapter](./t3-pstack-adapter.md) for examples and outcome logging.
+
+### What verification covers
+
+The opt-in hook reads changed paths including Codex patches and runs matching checks once per repo. Checks share a deadline of at most 15 seconds. Missing or empty checks are skipped. Malformed settings are errors. Run `python3 ~/.agent-stack/hooks/verify-fast.py --run-all .` to inspect a project. Keep running the project’s acceptance tests.
+
+### What the scorecard measures
+
+The scorecard covers explicitly recorded attempts. Only verified successful outcomes count as passes. Cancelled and unknown attempts stay separate. The CLI, dashboard and digest use `ESTACK_TELEMETRY_FILE` when set. Use separate ledgers for independent experiments. Neither the scorecard nor model benchmarks establish end-to-end savings.
+
+To compare workflows, start both from the same commit with the same prompt, permitted models, acceptance tests and budget. Record human corrections and usage for all attempts, including reviews. Alternate the order on the next task. Report incomplete runs as well as successes.
+
+Save progress in `.agents/handoff.md` after each phase. A new thread can resume from the last saved checkpoint. Confirm the project ignores this file.
 
 ---
 
@@ -144,7 +131,7 @@ If you are new to AI coding agents, follow these 5 steps in a fresh folder:
 4. Build a feature or fix a bug:
    Type `/pstack:poteto-mode <your goal>` (or `/poteto-mode <your goal>` in Claude Code). The orchestrator plans the steps, delegates coding and UI work, and runs real tests before reporting done.
 5. Run an adversarial review before committing:
-   Type `/pstack:interrogate review this diff`. A fresh model from another vendor tries to break your changes and keeps only bugs it proves by running code.
+   Type `/pstack:interrogate review this diff`. Request an independent reviewer when available. Keep findings verified by running checks.
 
 ---
 
@@ -152,10 +139,10 @@ If you are new to AI coding agents, follow these 5 steps in a fresh folder:
 
 | Goal | What to type in your main thread |
 | :--- | :--- |
-| View live provider health, active roles, scorecard, and handoff status | `Run estack-status` |
+| View reported provider availability, active roles, scorecard, and handoff status | `Run estack-status` |
 | Opt a repo into fast post-edit auto-verify (`.agents/verify-fast.json`) | `python3 ~/.agent-stack/scripts/setup-verify-hook.py .` |
 | View 30-day local model scorecard and failover ledger | `python3 ~/.agent-stack/scripts/telemetry.py summary` |
-| Run a read-only weekly radar pre-flight digest | `python3 ~/.agent-stack/scripts/radar-digest.py` |
+| Inspect the cached weekly radar digest | `python3 ~/.agent-stack/scripts/radar-digest.py --skip-fetch` |
 | Start a new project from scratch | `Run new-project to scaffold <your app idea>` |
 | Onboard an existing repository | `Run repo-init to bootstrap this repo` |
 | Build a feature, fix a bug, refactor, or prototype | `/pstack:poteto-mode <your goal>` (or `/poteto-mode` in Claude Code) |
@@ -173,36 +160,14 @@ If you are new to AI coding agents, follow these 5 steps in a fresh folder:
 ## Under the hood
 
 <details>
-<summary><b>Active role roster and effort defaults (models.json to ACTIVE-ROLES.md)</b></summary>
+<summary><b>Active roles and fallbacks</b></summary>
 
-| Role | Plane | Owns | Current default (2026-12-28) | Standard / hard effort |
-| :--- | :--- | :--- | :--- | :--- |
-| `orchestrator` | Main thread | Planning (`/poteto-mode`), `.agents/handoff.md` checkpoints, live failover, commits and PRs | `antigravity` / `gemini-4-neon` (or `Orchestrator (Neon)`) | `medium` / `high` |
-| `backend_systems` | Worker | Architecture, backend APIs, database migrations, auth, core logic | `claudeAgent` / `claude-opus-5-6` | `medium` / `high` |
-| `systems_wingman` | Worker | Small tasks, parallel `swarm` worktrees, unstick debugging, primary failover | `codex` / `gpt-6.3-astra` | `medium` / `high` (under 220K context) |
-| `ui_visual` | Worker | Frontend UI, accessibility, `visual-parity`, browser checks (`ui-ux`) | `antigravity` / `gemini-4-neon` | `medium` / `high` |
-| `review_audit` | Fresh worker | Proof-backed `/interrogate` review, tests, `arena` cross-judge, `deep-audit` | `antigravity` / `gemini-4-neon` (plus `gpt-6.3-astra` on high-risk diffs) | `high` |
-
-[`scripts/sync-models.py`](./scripts/sync-models.py) enforces two rules every time `models.json` changes:
-- `review_audit` must use a different vendor than `backend_systems`.
-- No role may default to `max` or `ultra` effort.
-
-After 2 failed attempts on the same bug, the orchestrator sends a fresh root-cause check to a different vendor before raising effort.
+See the [generated role roster](./ACTIVE-ROLES.md) for targets, effort levels and ordered fallbacks. The role validator checks every configured default and hard effort. A new routing decision also checks the actual author, retry history and current exclusions.
 
 </details>
 
 <details>
-<summary><b>Failover ladders</b></summary>
 
-- `orchestrator`: `antigravity/gemini-4-neon`, then `antigravity/gemini-pro-orchestrator-neon`, then `antigravity/gemini-helium`, then `claudeAgent/claude-sonnet-5-6`, then `codex/gpt-6.3-astra`.
-- `backend_systems`: `claudeAgent/claude-opus-5-6`, then `codex/gpt-6.3-astra`, then `antigravity/claude-opus-5-5`, then `antigravity/gemini-4-neon`.
-- `systems_wingman`: `codex/gpt-6.3-astra`, then `claudeAgent/claude-sonnet-5-6`, then `antigravity/gemini-4-neon`.
-- `ui_visual`: `antigravity/gemini-4-neon`, then `antigravity/gemini-4-carbon`, then `claudeAgent/claude-sonnet-5-6`.
-- `review_audit`: `antigravity/gemini-4-neon`, then `codex/gpt-6.3-astra`, then `antigravity/claude-opus-5-5`, then `claudeAgent/claude-sonnet-5-6`, then `antigravity/gemini-4-carbon`.
-
-</details>
-
-<details>
 <summary><b>Repository layout</b></summary>
 
 ```text
@@ -214,11 +179,17 @@ After 2 failed attempts on the same bug, the orchestrator sends a fresh root-cau
 ├── t3-pstack-adapter.md        # T3 Code tool mappings (delegate_task, worktrees, preview_*, PRs)
 ├── EVOLUTION.md                # Dated log of upgrades, pruned rules, and skipped trends
 ├── scripts/sync-models.py      # Validates policy rules and regenerates roster files
+├── scripts/route.py            # Selects permitted targets and independent reviewers
+├── scripts/roster.py           # Validates and generates both model files
+├── scripts/manage.py           # Shared install and removal
+├── scripts/wiring.py           # Expected links, imports and hook registrations
+├── assets/status.html          # Interactive dashboard template
+├── tests/                      # Standard-library regression tests
 ├── scripts/doctor.py           # 1-command local health check across all 3 tools
 ├── scripts/render-status.py    # Generates the interactive animated estack-status dashboard (with Scorecard tab)
 ├── scripts/telemetry.py        # Local JSONL model scorecard and failover ledger
 ├── scripts/setup-verify-hook.py# Auto-detects fast repo checks and writes .agents/verify-fast.json
-├── scripts/radar-digest.py     # Read-only pre-flight digest for weekly scheduled stack-radar runs
+├── scripts/radar-digest.py     # Upstream and local health digest for weekly scheduled stack-radar runs
 ├── hooks/safety-guard.py       # PreToolUse destructive-command and secret-leak guard (all 3 tools)
 ├── hooks/verify-fast.py        # Opt-in per-repo PostToolUse fast auto-verify hook (all 3 tools)
 ├── skills/
@@ -240,15 +211,19 @@ After 2 failed attempts on the same bug, the orchestrator sends a fresh root-cau
 <details>
 <summary><b>Optional weekly scheduled radar check in T3 Code</b></summary>
 
-Paste this in a T3 Code thread to get a read-only weekly digest every Monday at 09:00 without editing any files automatically:
+Paste this in a T3 Code thread to get a weekly digest on Mondays at 09:00 using cached Git history:
 
 ```text
-Schedule a weekly read-only task on Mondays at 09:00 to run python3 ~/.agent-stack/scripts/radar-digest.py and stack-radar on ~/.agent-stack, and leave a short digest of upstream pstack commits, harness releases, doctor health, and telemetry signals without editing any files.
+Schedule a weekly read-only task on Mondays at 09:00 to run python3 ~/.agent-stack/scripts/radar-digest.py --skip-fetch and stack-radar in cached Git mode on ~/.agent-stack, and leave a short digest of upstream pstack commits, harness releases, doctor health, and telemetry signals without editing any files.
 ```
 
 </details>
 
 ---
+
+## Development checks
+
+After installing upstream pstack, run `python3 -B -m unittest discover -s tests -v` in this checkout. Integration tests use temporary home directories and ledgers. The provider tests simulate decisions without sending prompts.
 
 ## Credits and license
 

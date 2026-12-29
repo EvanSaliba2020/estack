@@ -16,8 +16,8 @@ Keep `estack` ahead of genuine AI and agentic engineering breakthroughs without 
 
 ### 1. Run Pre-Flight Digest & Check Harness Changelogs
 
-1. **Pre-flight digest (read-only):**
-   - Run `python3 ~/.agent-stack/scripts/radar-digest.py` to collect upstream `pstack` commit deltas (`HEAD..origin/main`), `doctor.py` health checks, and 30-day local telemetry failover/catch signals without mutating disk.
+1. **Pre-flight digest:**
+   - Run `python3 ~/.agent-stack/scripts/radar-digest.py` to collect upstream `pstack` commit deltas (`HEAD..origin/main`), `doctor.py` health checks, and 30-day local telemetry failover/catch signals without changing working files. Fetching updates Git metadata. For offline or strictly read-only runs add `--skip-fetch` and label the result cached. A failed comparison means unknown.
 2. **Harness & Protocol Releases (`search_web`):**
    - Check recent updates since the last entry in `EVOLUTION.md` across:
      - **Claude Code**, **Antigravity (AGY)**, **Codex CLI**, and **T3 Code** (new hook events, native subagent/worktree/compaction features, `AGENTS.md` / `SKILL.md` spec updates).
@@ -25,9 +25,9 @@ Keep `estack` ahead of genuine AI and agentic engineering breakthroughs without 
 
 ### Weekly Scheduled Digest (T3 Code `schedule_task`)
 
-Users can automate a read-only weekly radar check via T3 Code's `schedule_task` (`{ type: "fixed_time", timeOfDay: "09:00", weekdays: [1] }` on the `estack` project with `freshSession: true`):
+Users can schedule a weekly radar check via T3 Code's `schedule_task` (`{ type: "fixed_time", timeOfDay: "09:00", weekdays: [1] }` on the `estack` project with `freshSession: true`):
 - Each scheduled run executes `python3 ~/.agent-stack/scripts/radar-digest.py`, scans harness changelogs, and posts a short **Adopt / Test / Prune / Pass** digest waiting for user approval.
-- Scheduled runs are strictly read-only and never auto-apply updates to `~/.agent-stack/`.
+- Scheduled runs never auto-apply updates to `~/.agent-stack/`.
 
 ### 2. Scan Emerging Agentic Engineering Trends (High-Signal Only)
 

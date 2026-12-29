@@ -6,11 +6,12 @@ Shared rules across Claude Code, Antigravity (Gemini), and Codex inside T3 Code.
 
 - Use verbatim `pstack` (`poteto-mode`, 22 playbooks, 24 principles, `interrogate`, `arena`, `tdd`, `unslop`, `no-comments`, `statechart`, `benchmark-checklist`, `create-verification-skill`) for non-trivial work.
 - Read `~/.agent-stack/ACTIVE-ROLES.md` (generated from `models.json`) and `~/.agent-stack/t3-pstack-adapter.md` before delegating in T3 Code. Call `orchestrator_capabilities` once per thread to verify active providers.
-- Run the main thread as `orchestrator` (thin control plane) and dispatch fresh scoped `delegate_task` workers for `backend_systems`, `systems_wingman`, `ui_visual`, and `review_audit`. Keep delegation flat (no nested worker chains).
-- Start at each role's `defaultEffort` or `hardEffort` from `ACTIVE-ROLES.md`. Never default to `max` or `ultra`. Respect `contextSoftCapTokens` with pointer-only `file:line` briefs.
-- If a worker hits a quota or availability limit, announce the failover in one line and step once down that role's ladder in `ACTIVE-ROLES.md`. Never self-review: rotate `review_audit` to a different vendor than the author.
-- After 2 failed fix attempts on the same bug or gate, bounce a fresh root-cause hunt to a different vendor before escalating effort.
-- Update `.agents/handoff.md` (gitignored) after every completed phase and before pausing so any fresh thread can resume cleanly.
+- Keep the current thread in charge. Follow the user's provider restrictions throughout the task, including retries and review. For a small task or a request to work alone, work directly and run the repo checks.
+- For delegated work, select permitted targets with `scripts/route.py` per `t3-pstack-adapter.md`. Keep workers scoped and delegation flat. Respect context limits and start at the configured default or hard effort.
+- On a quota or availability failure, preserve partial progress, announce the fallback and exclude prior attempts. If all permitted candidates fail, save a checkpoint. Never silently enable an excluded provider.
+- Choose reviewers against the actual author. Identify a same-vendor second pass as such. After two failed fixes, seek a different permitted vendor or recheck the original assumption when none is available.
+- Record verified outcomes and failures with task and attempt IDs per the adapter. Do not infer success from missing checks.
+- Update `.agents/handoff.md` (confirm Git ignores it) after every completed phase and before pausing so any fresh thread can resume cleanly.
 - Pair `model-refresh` and `stack-radar` with `/no-prose` and `/correct` to delete rules that newer models outgrow.
 
 ## Guardrails

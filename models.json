@@ -10,7 +10,7 @@
   "roles": {
     "orchestrator": {
       "label": "Always-On Control Plane (Main Thread)",
-      "criteria": "High quota headroom, large context window, low cached-input burn, and strong planning/routing so the main thread never stalls mid-project and catches worker quota failovers live.",
+      "criteria": "Planning and delegation with explicit provider restrictions and recoverable handoffs.",
       "primary": {
         "provider": "antigravity",
         "vendor": "google",
@@ -20,7 +20,7 @@
         "defaultEffort": "medium",
         "hardEffort": "high",
         "escalateEffort": "xhigh",
-        "notes": "512K context + strict single-model delegation discipline + high native Gemini quota headroom. Keeps Opus/Codex strictly on fresh scoped delegate_task bursts."
+        "notes": "Default planner. Check the active session for model limits and availability."
       },
       "fallbacks": [
         {
@@ -31,7 +31,7 @@
           "optionKey": null,
           "defaultEffort": "default",
           "hardEffort": "default",
-          "notes": "Antigravity built-in Neon planner + Helium executor for maximum quota stretch."
+          "notes": "Alternate planner when explicitly permitted."
         },
         {
           "provider": "antigravity",
@@ -51,7 +51,7 @@
           "optionKey": "effort",
           "defaultEffort": "medium",
           "hardEffort": "high",
-          "notes": "Cross-vendor orchestrator fallback."
+          "notes": "Alternate coordinating model."
         },
         {
           "provider": "codex",
@@ -78,7 +78,7 @@
         "defaultEffort": "medium",
         "hardEffort": "high",
         "escalateEffort": "xhigh",
-        "notes": "FrontierCode 2.0: 56.0% at medium ($1.62) vs 57.6% at xhigh ($3.48); Terminal-Bench 4.1: ~73%; high ($2.20) captures the 59->61 jump."
+        "notes": "Backend and core systems. Use high for difficult debugging."
       },
       "fallbacks": [
         {
@@ -90,7 +90,7 @@
           "defaultEffort": "medium",
           "hardEffort": "high",
           "contextSoftCapTokens": 220000,
-          "notes": "#1 live failover when Claude caps out; keep input <220K to avoid 2x pricing cliff at 272K."
+          "notes": "Alternative for backend tasks. Use short briefs."
         },
         {
           "provider": "antigravity",
@@ -110,7 +110,7 @@
           "optionKey": "thought_level",
           "defaultEffort": "high",
           "hardEffort": "high",
-          "notes": "Always-available Google frontier fallback."
+          "notes": "Final configured backend option."
         }
       ]
     },
@@ -127,7 +127,7 @@
         "hardEffort": "high",
         "escalateEffort": "xhigh",
         "contextSoftCapTokens": 220000,
-        "notes": "Strong Terminal-Bench 4.1 (~66-68%) and code migration (~89.6%); pointer-only briefs stay under 272K 2x cliff."
+        "notes": "Scoped changes and debugging. Treat the context cap as local policy."
       },
       "fallbacks": [
         {
@@ -164,7 +164,7 @@
         "defaultEffort": "medium",
         "hardEffort": "high",
         "escalateEffort": "xhigh",
-        "notes": "Medium ($1.90) for UI/prototypes; high ($3.74) for pixel-exact visual-parity. Never use low (44.1 cliff)."
+        "notes": "Use high for detailed visual checks."
       },
       "fallbacks": [
         {
@@ -186,6 +186,18 @@
           "defaultEffort": "medium",
           "hardEffort": "high",
           "notes": "Cross-vendor UI fallback."
+        },
+        {
+          "provider": "codex",
+          "vendor": "openai",
+          "model": "gpt-6.3-astra",
+          "alias": "gpt-6.3-astra",
+          "optionKey": "reasoningEffort",
+          "defaultEffort": "medium",
+          "hardEffort": "high",
+          "escalateEffort": "xhigh",
+          "contextSoftCapTokens": 220000,
+          "notes": "UI work when Codex is the permitted provider."
         }
       ]
     },
@@ -201,17 +213,7 @@
         "defaultEffort": "high",
         "hardEffort": "high",
         "escalateEffort": "xhigh",
-        "notes": "High (59.6 Index, $3.74) keeps 97% of xhigh (61.4, ~$7.00) without 158k+ thinking-token bloat."
-      },
-      "highRiskSecondAdversary": {
-        "provider": "codex",
-        "vendor": "openai",
-        "model": "gpt-6.3-astra",
-        "alias": "gpt-6.3-astra",
-        "optionKey": "reasoningEffort",
-        "defaultEffort": "high",
-        "contextSoftCapTokens": 220000,
-        "notes": "Added in parallel on auth, billing, destructive migrations, concurrency, and netcode diffs."
+        "notes": "Select reviewers against the actual author and permitted providers."
       },
       "fallbacks": [
         {
@@ -255,7 +257,8 @@
           "hardEffort": "high",
           "notes": "Last-resort distinct model when other vendors are unavailable."
         }
-      ]
+      ],
+      "highRiskReviewers": 2
     }
   }
 }

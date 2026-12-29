@@ -1,106 +1,156 @@
 #!/usr/bin/env python3
-"""Health check for estack across Antigravity, Claude Code, and Codex."""
+"""Inspect installed resources and exercise the expected hook commands in isolation."""
 
-from __future__ import annotations
-
+import argparse
 import json
 import os
-import shutil
+from pathlib import Path
 import subprocess
 import sys
-from pathlib import Path
+import tempfile
+
+sys.dont_write_bytecode = True
+from roster import render_files
+from wiring import CONFIG, RULES, links, matches, read_json, registrations, rule_body, skill_path
 
 
-def check(ok: bool, label: str, detail: str = "") -> bool:
-    status = "OK" if ok else "FAIL"
-    suffix = f" ({detail})" if detail else ""
-    print(f"[{status:4}] {label}{suffix}")
-    return ok
-
-
-def main() -> int:
-    stack_dir = Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
-    home = Path.home()
-    all_ok = True
-
-    print(f"estack doctor: {stack_dir}\n")
-
-    # 1. Core files & models.json validation
-    models_json = stack_dir / "models.json"
-    all_ok &= check(models_json.is_file(), "models.json exists")
-    if models_json.is_file():
-        cfg = json.loads(models_json.read_text(encoding="utf-8"))
-        roles = cfg.get("roles") or {}
-        req = ["orchestrator", "backend_systems", "systems_wingman", "ui_visual", "review_audit"]
-        missing = [r for r in req if r not in roles]
-        all_ok &= check(not missing, "All 5 capability roles defined", ", ".join(missing) if missing else f"evaluated {cfg.get('lastEvaluated', '?')}")
-        if not missing:
-            bv = roles["backend_systems"]["primary"].get("vendor")
-            rv = roles["review_audit"]["primary"].get("vendor")
-            all_ok &= check(bv != rv, "Cross-vendor review invariant", f"backend={bv}, review={rv}")
-
-    # 2. Generated files & upstream pstack
-    all_ok &= check((stack_dir / "ACTIVE-ROLES.md").is_file(), "ACTIVE-ROLES.md generated")
-    all_ok &= check((stack_dir / "pstack-models.md").is_file(), "pstack-models.md generated")
-    upstream_skills = stack_dir / "upstream-pstack" / "skills"
-    pstack_count = len([p for p in upstream_skills.glob("*/SKILL.md")]) if upstream_skills.is_dir() else 0
-    all_ok &= check(pstack_count >= 50, "Upstream pstack skills present", f"{pstack_count} skills")
-
-    overlay_skills = stack_dir / "skills"
-    overlay_count = len([p for p in overlay_skills.glob("*/SKILL.md")]) if overlay_skills.is_dir() else 0
-    all_ok &= check(overlay_count >= 5, "estack overlay skills present", f"{overlay_count} skills")
-
-    # 3. Harness wiring
-    all_ok &= check((home / ".agents" / "pstack-models.md").exists(), "Shared ~/.agents/pstack-models.md")
-    all_ok &= check((home / ".gemini" / "config" / "AGENTS.md").exists(), "Antigravity AGENTS.md")
-    all_ok &= check((home / ".gemini" / "config" / "plugins" / "pstack").exists(), "Antigravity pstack plugin")
-    all_ok &= check((home / ".gemini" / "config" / "hooks.json").is_file(), "Antigravity safety hook config")
-    all_ok &= check((home / ".claude" / "CLAUDE.md").is_file(), "Claude Code CLAUDE.md")
-    all_ok &= check((home / ".claude" / "rules" / "pstack-models.md").exists(), "Claude Code pstack-models.md")
-    all_ok &= check((home / ".claude" / "settings.json").is_file(), "Claude Code safety hook config")
-    all_ok &= check((home / ".codex" / "AGENTS.md").exists(), "Codex AGENTS.md")
-    all_ok &= check((home / ".codex" / "hooks.json").is_file(), "Codex safety hook config")
-
-    # 4. Live safety-guard & tooling dry run
-    guard = stack_dir / "hooks" / "safety-guard.py"
-    if guard.is_file():
-        p1 = subprocess.run(
-            [sys.executable, str(guard)],
-            input=json.dumps({"toolCall": {"name": "run_command", "args": {"CommandLine": "rm -rf /"}}}),
-            text=True,
-            capture_output=True,
-        )
-        p2 = subprocess.run(
-            [sys.executable, str(guard)],
-            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git add .env"}}),
-            text=True,
-            capture_output=True,
-        )
-        p3 = subprocess.run(
-            [sys.executable, str(guard)],
-            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "git add .env.example"}}),
-            text=True,
-            capture_output=True,
-        )
-        blocked_ok = p1.returncode == 0 and '"deny"' in p1.stdout and p2.returncode == 2
-        allowed_ok = p3.returncode == 0
-        all_ok &= check(blocked_ok and allowed_ok, "safety-guard.py blocks dangerous commands & secret staging")
+def probe(provider, event, cmd, directory):
+    agy = provider == "antigravity"
+    if event == "PreToolUse":
+        payloads = [
+            {"toolCall": {"name": "run_command", "args": {"CommandLine": value}}}
+            if agy else {"tool_name": "Bash", "tool_input": {"command": value}}
+            for value in ["git add .env", "git add .env.example"]
+        ]
     else:
-        all_ok &= check(False, "hooks/safety-guard.py exists")
+        file = directory / "probe.py"
+        file.write_text("def broken(:\n", encoding="utf-8")
+        if agy:
+            payload = {"toolCall": {"name": "edit_file", "args": {"Path": str(file)}}}
+        elif provider == "codex":
+            patch = "*** Begin Patch\n*** Add File: probe.py\n+def broken(:\n*** End Patch"
+            payload = {"tool_name": "apply_patch", "tool_input": {"command": patch}}
+        else:
+            payload = {"tool_name": "Edit", "tool_input": {"file_path": str(file)}}
+        payloads = [payload]
 
-    all_ok &= check((stack_dir / "hooks" / "verify-fast.py").is_file(), "hooks/verify-fast.py (opt-in PostToolUse) installed")
-    all_ok &= check((stack_dir / "scripts" / "telemetry.py").is_file(), "scripts/telemetry.py (model scorecard) installed")
-    all_ok &= check((stack_dir / "scripts" / "setup-verify-hook.py").is_file(), "scripts/setup-verify-hook.py installed")
-    all_ok &= check((stack_dir / "scripts" / "radar-digest.py").is_file(), "scripts/radar-digest.py installed")
+    for index, payload in enumerate(payloads):
+        payload.update(cwd=str(directory), hook_event_name=event)
+        result = subprocess.run(cmd, shell=True, input=json.dumps(payload), cwd=directory, timeout=5,
+                                capture_output=True, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        if agy:
+            response = json.loads(result.stdout)
+            if result.returncode:
+                return False
+            if event == "PreToolUse":
+                if response.get("decision") != ("deny" if index == 0 else "allow"):
+                    return False
+            elif "probe.py" not in response.get("overwriteResult", ""):
+                return False
+        elif result.returncode != (2 if index == 0 else 0):
+            return False
+        elif event == "PostToolUse" and "probe.py" not in result.stderr:
+            return False
+        elif event == "PreToolUse" and index == 0 and "Blocked" not in result.stderr:
+            return False
+    return True
 
-    # 5. Installed CLIs (informational)
-    print("\nDetected CLIs (informational):")
-    for cli in ("git", "claude", "agy", "codex", "gh"):
-        path = shutil.which(cli)
-        print(f"  - {cli:8}: {path if path else 'not found in PATH'}")
 
-    print("\nResult:", "ALL CHECKS PASSED" if all_ok else "ISSUES FOUND")
-    return 0 if all_ok else 1
+def check_install(root):
+    home = Path.home().resolve()
+    checks = []
+    guards = []
+    errors = (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.SubprocessError)
+
+    def check(label, ok):
+        checks.append({"label": label, "ok": bool(ok)})
+
+    try:
+        expected = render_files(read_json(root / "models.json"))
+        check("Model policy", True)
+        for name, content in expected.items():
+            path = root / name
+            check(name + " matches registry", path.is_file() and path.read_text(encoding="utf-8") == content)
+    except errors as exc:
+        check(f"Model policy or generated roster: {exc}", False)
+
+    upstream = len(list((root / "upstream-pstack/skills").glob("*/SKILL.md")))
+    overlay = len(list((root / "skills").glob("*/SKILL.md")))
+    check("Upstream pstack skills", upstream >= 50)
+    check("Overlay skills", overlay >= 7)
+    for name in ["hooks/safety-guard.py", "hooks/verify-fast.py", "scripts/telemetry.py",
+                 "scripts/setup-verify-hook.py", "scripts/radar-digest.py", "scripts/route.py",
+                 "scripts/manage.py", "assets/status.html", "scripts/render-status.py", "scripts/sync-models.py"]:
+        check(name, (root / name).is_file())
+    for name, src in links(root):
+        check(name, matches(home / name, src))
+    for provider, name in RULES.items():
+        path = home / name
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+            body = rule_body(root, provider)
+            check(name, matches(path, root / "RULES.md") or body in text or (provider != "codex" and
+                  body.replace((root / "RULES.md").as_posix(), "~/.agent-stack/RULES.md") in text))
+        except errors:
+            check(name, False)
+    try:
+        entries = read_json(home / ".gemini/config/skills.json").get("entries", [])
+        variants = {skill_path(root), str(root / "skills"), (root / "skills").as_posix()}
+        check("Antigravity overlay registration", any(
+            isinstance(e, dict) and e.get("path") in variants and e.get("enabled", True) is True
+            for e in entries))
+    except errors:
+        check("Antigravity overlay registration", False)
+
+    with tempfile.TemporaryDirectory(prefix="estack-doctor-") as folder:
+        directory = Path(folder)
+        (directory / ".agents").mkdir()
+        (directory / ".git").mkdir()
+        command = subprocess.list2cmdline([sys.executable, "-m", "py_compile", "probe.py"]) if os.name == "nt" else "python3 -m py_compile probe.py"
+        config = {"checks": [{"command": command, "extensions": [".py"]}]}
+        (directory / ".agents/verify-fast.json").write_text(json.dumps(config), encoding="utf-8")
+        for provider, name in CONFIG.items():
+            try:
+                settings = read_json(home / name)
+            except errors:
+                settings = {}
+            for key, event, matcher, hook in registrations(root, provider):
+                try:
+                    groups = settings.get(key, {}).get(event, [])
+                    registered = any(
+                        h.get("command") == hook["command"] and h.get("type") == hook["type"]
+                        and h.get("enabled", True) is True
+                        and h.get("timeout", hook.get("timeout", 0)) >= hook.get("timeout", 0)
+                        for g in groups if isinstance(g, dict) and g.get("matcher") == matcher
+                        and g.get("enabled", True) is True
+                        for h in g.get("hooks", []) if isinstance(h, dict))
+                    ok = registered and probe(provider, event, hook["command"], directory)
+                except errors:
+                    ok = False
+                check(f"{provider} {event} registration and isolated command", ok)
+                if ok and event == "PreToolUse":
+                    guards.append(provider)
+    failures = [c["label"] for c in checks if not c["ok"]]
+    return {"ok": not failures, "total": len(checks), "passed": len(checks) - len(failures),
+            "failures": failures, "checks": checks, "guards": guards,
+            "pstackSkills": upstream, "overlaySkills": overlay}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stack_dir", type=Path, nargs="?", default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    report = check_install(args.stack_dir.expanduser().resolve())
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        for item in report["checks"]:
+            if not item["ok"] or not item["label"].startswith((".claude/skills/", ".codex/skills/")):
+                print("[OK  ]" if item["ok"] else "[FAIL]", item["label"])
+        print(f"{report['passed']}/{report['total']} checks passed, including individual skill links")
+        print("Result:", "ALL CHECKS PASSED" if report["ok"] else "ISSUES FOUND")
+    return 0 if report["ok"] else 1
 
 
 if __name__ == "__main__":
