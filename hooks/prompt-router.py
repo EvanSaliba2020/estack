@@ -206,9 +206,23 @@ def has_build_new_intent(scan: str) -> bool:
     return bool(match and BUILD_TARGET_RE.search(scan, match.end()))
 
 
+def unwrap_user_prompt(raw: str) -> str:
+    """Extract the real user message from T3 Code's <user_request> wrapper when present."""
+    matches = re.findall(r"<user_request>\s*(.*?)\s*</user_request>", raw, re.DOTALL)
+    if matches:
+        inner = matches[-1]
+        if "\nUser message:\n" in inner:
+            inner = inner.rsplit("\nUser message:\n", 1)[-1]
+        return inner.strip()
+    return raw.strip()
+
+
 def route_prompt(prompt: str, cwd: Optional[Path]) -> Optional[str]:
-    text = prompt.strip()
+    text = unwrap_user_prompt(prompt)
     if not text or len(text) < 10:
+        return None
+    # Never re-route delegated T3 child tasks; they already have a scoped brief
+    if text.startswith("[T3 Code: the agent in T3 thread "):
         return None
     scan = text[:MAX_SCAN_CHARS]
     lower = scan.lower()
@@ -333,12 +347,14 @@ def handle_payload(payload: dict[str, Any]) -> tuple[Optional[str], bool]:
     cwd = Path(raw_cwd) if isinstance(raw_cwd, str) and raw_cwd.strip() and "\x00" not in raw_cwd else None
 
     if is_antigravity:
-        if isinstance(agy_event, str) and agy_event != "PreInvocation":
+        if agy_event != "PreInvocation":
             return "{}", True
-        inv = payload.get("invocationNum")
-        # Strict integer 0 gate (reject missing, False, 0.0, "0", >=1)
-        if type(inv) is not int or inv != 0:
-            return "{}", True
+        # Proto3 protojson omits default int32 0, so absent invocationNum means 0;
+        # when present, require exact integer 0 (reject False, 0.0, "0", None, >=1).
+        if "invocationNum" in payload:
+            inv = payload["invocationNum"]
+            if type(inv) is not int or inv != 0:
+                return "{}", True
         prompt = payload.get("lastUserInput")
         hint = route_prompt(prompt, cwd) if isinstance(prompt, str) else None
         if not hint:

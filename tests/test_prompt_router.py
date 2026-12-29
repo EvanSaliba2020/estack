@@ -57,14 +57,24 @@ class PromptRouter(unittest.TestCase):
         self.assertIn("@vercel/analytics", msg)
         self.assertIn("--providers", msg)
 
-        # Follow-ups, missing, False, 0.0, string "0", and wrong event name must all be no-ops
+        # Proto3 protojson omits default int32 0 when hookEventName == "PreInvocation"
+        res_omitted = run_hook({
+            "hookEventName": "PreInvocation",
+            "lastUserInput": "Build a personal portfolio website for me",
+            "cwd": str(self.empty),
+        })
+        self.assertEqual(res_omitted.returncode, 0)
+        self.assertIn("new-project", json.loads(res_omitted.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+        # Follow-ups, explicit non-int/nonzero invocationNum, and wrong event name must all be no-ops
         bad_payloads = [
             {"hookEventName": "PreInvocation", "invocationNum": 1, "lastUserInput": "Build a website", "cwd": str(self.empty)},
-            {"hookEventName": "PreInvocation", "lastUserInput": "Build a website", "cwd": str(self.empty)},
+            {"hookEventName": "PreInvocation", "invocationNum": None, "lastUserInput": "Build a website", "cwd": str(self.empty)},
             {"hookEventName": "PreInvocation", "invocationNum": False, "lastUserInput": "Build a website", "cwd": str(self.empty)},
             {"hookEventName": "PreInvocation", "invocationNum": 0.0, "lastUserInput": "Build a website", "cwd": str(self.empty)},
             {"hookEventName": "PreInvocation", "invocationNum": "0", "lastUserInput": "Build a website", "cwd": str(self.empty)},
             {"hookEventName": "PostInvocation", "invocationNum": 0, "lastUserInput": "Build a website", "cwd": str(self.empty)},
+            {"lastUserInput": "Build a website", "cwd": str(self.empty)},
         ]
         for payload in bad_payloads:
             with self.subTest(payload=payload):
@@ -226,6 +236,37 @@ class PromptRouter(unittest.TestCase):
         )
         self.assertEqual(cli.returncode, 0)
         self.assertIn("new-project", cli.stdout)
+
+    def test_t3_code_envelope_handoff_and_delegated_child_handling(self):
+        # 1. T3 Code wraps user prompts after >5KB of <t3_code_instructions>
+        wrapped = (
+            "<USER_REQUEST>\n<t3_code_instructions>\n"
+            + ("T3 orchestration boilerplate. " * 220)
+            + "\n</t3_code_instructions>\n\n<user_request>\n"
+            + "Build a personal portfolio website for me\n"
+            + "</user_request>\n</USER_REQUEST>"
+        )
+        res = run_hook({"hookEventName": "PreInvocation", "lastUserInput": wrapped, "cwd": str(self.empty)})
+        self.assertEqual(res.returncode, 0)
+        self.assertIn("new-project", json.loads(res.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"])
+
+        # 2. Context handoff extracts only the final User message (ignoring historical prompts)
+        handoff_wrapped = (
+            "<USER_REQUEST>\n<user_request>\nContext handoff...\n"
+            "Build a personal portfolio website\n\nUser message:\nContinue\n"
+            "</user_request>\n</USER_REQUEST>"
+        )
+        res_h = run_hook({"hookEventName": "PreInvocation", "lastUserInput": handoff_wrapped, "cwd": str(self.empty)})
+        self.assertEqual(json.loads(res_h.stdout), {})
+
+        # 3. Delegated T3 child briefs are not re-routed
+        child_wrapped = (
+            "<USER_REQUEST>\n<user_request>\n"
+            "[T3 Code: the agent in T3 thread \"abc\" sent this message, not the user.]\n\n"
+            "Build a personal portfolio website\n</user_request>\n</USER_REQUEST>"
+        )
+        res_c = run_hook({"hookEventName": "PreInvocation", "lastUserInput": child_wrapped, "cwd": str(self.empty)})
+        self.assertEqual(json.loads(res_c.stdout), {})
 
 
 if __name__ == "__main__":

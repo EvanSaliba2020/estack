@@ -13,9 +13,9 @@ import sys
 import tempfile
 
 from roster import sync
-from wiring import (ANTIGRAVITY_SKILL_TREES, CONFIG, EVENTS, RULES, linked, links,
-                    managed_commands, read_json, registrations, rule_body,
-                    skill_path, skill_variants)
+from wiring import (ANTIGRAVITY_SKILL_TREES, EVENTS, hook_configs, linked,
+                    links, managed_commands, read_json, registrations,
+                    rule_body, rule_targets, skill_path, skill_variants)
 
 
 def write(path, content, backup=True):
@@ -92,7 +92,7 @@ def merge_hooks(root, provider, data, remove):
 
 
 def manage_json(root, home, remove):
-    for provider, name in CONFIG.items():
+    for provider, name in hook_configs(home):
         path = home / name
         data = read_json(path)
         before = json.dumps(data)
@@ -303,12 +303,14 @@ def main():
     try:
         if not remove:
             prepare(root, bindings)
-        expected = dict(links(root))
-        for provider, name in RULES.items():
+        expected = dict(links(root, home))
+        rule_items = list(rule_targets(home))
+        for provider, name in rule_items:
             bindings.rules(provider, name, remove)
         for name, source in expected.items():
             bindings.apply(name, source, remove)
-        for name in set(bindings.records) - set(expected) - set(RULES.values()):
+        rule_names = {name for _, name in rule_items}
+        for name in set(bindings.records) - set(expected) - rule_names:
             bindings.apply(name, root / bindings.records[name]["source"], True)
         manage_json(root, home, remove)
     finally:

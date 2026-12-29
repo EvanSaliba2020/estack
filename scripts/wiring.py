@@ -59,10 +59,37 @@ def managed_commands(root, script):
             *(f'{launcher} "{path}"' for launcher in ("py -3", "python", "python3"))}
 
 
-def links(root):
+def antigravity_config_dirs(home):
+    dirs = [".gemini/config"]
+    t3_root = home / ".t3/userdata/providers/antigravity"
+    if t3_root.is_dir():
+        for profile in sorted(t3_root.iterdir()):
+            cfg = profile / "config"
+            if cfg.is_dir():
+                dirs.append(cfg.relative_to(home).as_posix())
+    return dirs
+
+
+def hook_configs(home):
+    for cfg in antigravity_config_dirs(home):
+        yield "antigravity", f"{cfg}/hooks.json"
+    yield "claudeAgent", CONFIG["claudeAgent"]
+    yield "codex", CONFIG["codex"]
+
+
+def rule_targets(home):
+    for cfg in antigravity_config_dirs(home):
+        yield "antigravity", f"{cfg}/AGENTS.md"
+    yield "claudeAgent", RULES["claudeAgent"]
+    yield "codex", RULES["codex"]
+
+
+def links(root, home=None):
+    base_home = (home or Path.home()).resolve()
     yield ".agents/pstack-models.md", root / "pstack-models.md"
     yield ".claude/rules/pstack-models.md", root / "pstack-models.md"
-    yield ".gemini/config/plugins/pstack", root / "upstream-pstack"
+    for cfg in antigravity_config_dirs(base_home):
+        yield f"{cfg}/plugins/pstack", root / "upstream-pstack"
     for agent in (root / "upstream-pstack/agents").glob("*.md"):
         yield ".claude/agents/" + agent.name, agent
     for tree in ("upstream-pstack/skills", "skills"):

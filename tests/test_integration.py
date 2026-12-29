@@ -201,6 +201,34 @@ class Installation(unittest.TestCase):
         self.manage("install")
         self.manage("uninstall")
 
+    def test_t3_isolated_antigravity_profile_wiring(self):
+        t3_cfg = self.home / ".t3/userdata/providers/antigravity/profile-abc/config"
+        t3_cfg.mkdir(parents=True)
+        (t3_cfg / "config.json").write_text('{"plugins":{"swarm":{"enabled":true}}}\n')
+        (t3_cfg / "skills.json").write_text('{"inherits":[{"path":"~/.gemini/config/skills.json"}]}\n')
+        self.manage("install", SRC)
+        self.assertTrue((t3_cfg / "AGENTS.md").exists())
+        self.assertTrue((t3_cfg / "plugins/pstack/plugin.json").is_file())
+        hooks = json.loads((t3_cfg / "hooks.json").read_text())
+        self.assertIn("agent-stack-safety-guard", hooks)
+        self.assertIn("agent-stack-verify-fast", hooks)
+        self.assertIn("agent-stack-prompt-router", hooks)
+        doctor = json.loads(self.script("doctor", "--json").stdout)
+        self.assertTrue(doctor["ok"], doctor["failures"])
+        self.assertEqual(doctor["guards"], ["antigravity", "claudeAgent", "codex"])
+        # Breaking T3 hooks.json must fail doctor
+        (t3_cfg / "hooks.json").write_text("{}")
+        broken = json.loads(self.script("doctor", "--json", ok=False).stdout)
+        self.assertFalse(broken["ok"])
+        self.assertTrue(any("profile-abc/config/hooks.json" in f for f in broken["failures"]))
+        self.manage("install")
+        self.script("doctor")
+        self.manage("uninstall")
+        self.assertFalse(os.path.lexists(t3_cfg / "AGENTS.md"))
+        self.assertFalse(os.path.lexists(t3_cfg / "plugins/pstack"))
+        self.assertEqual(json.loads((t3_cfg / "hooks.json").read_text()), {})
+        self.assertEqual(json.loads((t3_cfg / "config.json").read_text())["plugins"]["swarm"]["enabled"], True)
+
     def test_antigravity_skills_migration_malformed_and_custom_root(self):
         # 1. Upgrade from overlay-only skills.json with custom options + personal entry
         overlay = self.home / ".gemini/config/skills.json"

@@ -11,8 +11,9 @@ import tempfile
 
 sys.dont_write_bytecode = True
 from roster import render_files
-from wiring import (ANTIGRAVITY_SKILL_TREES, CONFIG, RULES, links, matches,
-                    read_json, registrations, rule_body, skill_variants)
+from wiring import (ANTIGRAVITY_SKILL_TREES, hook_configs, links, matches,
+                    read_json, registrations, rule_body, rule_targets,
+                    skill_variants)
 
 
 def probe(provider, event, cmd, directory):
@@ -132,9 +133,9 @@ def check_install(root):
                  "scripts/route.py", "scripts/manage.py", "assets/status.html",
                  "scripts/render-status.py", "scripts/sync-models.py"]:
         check(name, (root / name).is_file())
-    for name, src in links(root):
+    for name, src in links(root, home):
         check(name, matches(home / name, src))
-    for provider, name in RULES.items():
+    for provider, name in rule_targets(home):
         path = home / name
         try:
             text = path.read_text(encoding="utf-8-sig")
@@ -161,11 +162,12 @@ def check_install(root):
         command = subprocess.list2cmdline([sys.executable, "-m", "py_compile", "probe.py"]) if os.name == "nt" else "python3 -m py_compile probe.py"
         config = {"checks": [{"command": command, "extensions": [".py"]}]}
         (directory / ".agents/verify-fast.json").write_text(json.dumps(config), encoding="utf-8")
-        for provider, name in CONFIG.items():
+        for provider, name in hook_configs(home):
             try:
                 settings = read_json(home / name)
             except errors:
                 settings = {}
+            label_prefix = f"{provider} ({name})" if name != ".gemini/config/hooks.json" and provider == "antigravity" else provider
             for key, event, matcher, hook, flat in registrations(root, provider):
                 try:
                     container = settings.get(key, {})
@@ -197,8 +199,8 @@ def check_install(root):
                     ok = registered and probe(provider, event, hook["command"], directory)
                 except errors:
                     ok = False
-                check(f"{provider} {event} registration and isolated command", ok)
-                if ok and event == "PreToolUse":
+                check(f"{label_prefix} {event} registration and isolated command", ok)
+                if ok and event == "PreToolUse" and provider not in guards:
                     guards.append(provider)
     failures = [c["label"] for c in checks if not c["ok"]]
     return {"ok": not failures, "total": len(checks), "passed": len(checks) - len(failures),
