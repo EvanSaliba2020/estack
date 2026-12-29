@@ -10,7 +10,7 @@ description: >-
 
 # UI/UX & Visual Craft (`ui-ux`)
 
-Executed by the active **`ui_visual`** model from `~/.agent-stack/ACTIVE-ROLES.md` (at `defaultEffort` for standard UI/prototypes, `hardEffort` for pixel-exact `visual-parity`). Deliver clean, responsive, accessible UI/UX while respecting the lead agent's backend/simulation contracts.
+Executed by a fresh, scoped **`ui_visual`** worker from `~/.agent-stack/ACTIVE-ROLES.md` (at highest available thinking level for Gemini—`xhigh` on `gemini-4-neon`, `high` on `gemini-4-carbon`—and `xhigh` on Claude/Codex fallbacks). When coordinated from an orchestrator thread, always route multi-file UI/visual tracks through `scripts/route.py ui_visual` + `delegate_task`—even when `ui_visual` resolves to the same model as the main thread—unless the user requested solo work or the edit is a tiny 1-file tweak. Deliver clean, responsive, accessible UI/UX while respecting the lead agent's backend/simulation contracts.
 
 ## Steps
 

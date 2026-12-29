@@ -56,6 +56,8 @@ class PromptRouter(unittest.TestCase):
         self.assertIn("new-project", msg)
         self.assertIn("@vercel/analytics", msg)
         self.assertIn("--providers", msg)
+        self.assertIn("delegate_task", msg)
+        self.assertIn("same-model", msg)
 
         # Proto3 protojson omits default int32 0 when hookEventName == "PreInvocation"
         res_omitted = run_hook({
@@ -121,12 +123,12 @@ class PromptRouter(unittest.TestCase):
             ("Review this diff before pushing to main", ("interrogate", "--providers")),
             ("Run a security audit on this repository", ("deep-audit", "--providers")),
             ("Compare 3 approaches for caching side by side", ("arena", "--providers")),
-            ("Polish the mobile layout and responsive UI styling", ("ui-ux", "--providers")),
+            ("Polish the mobile layout and responsive UI styling", ("ui-ux", "--providers", "delegate_task", "matches the main thread")),
             ("Bootstrap this repo and write an AGENTS.md", ("repo-init", "setup-verify-hook.py")),
             ("Show the stack status and provider health", ("estack-status",)),
             ("Should we switch models for backend work?", ("model-refresh",)),
             ("Check upstream pstack for workflow updates", ("stack-radar",)),
-            ("Can you implement OAuth refresh token rotation across the API?", ("poteto-mode", "--providers")),
+            ("Can you implement OAuth refresh token rotation across the API?", ("poteto-mode", "--providers", "delegate_task", "same-model")),
         ]
         for prompt, expected_tokens in cases:
             with self.subTest(prompt=prompt):

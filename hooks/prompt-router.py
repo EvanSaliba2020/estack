@@ -270,9 +270,10 @@ def route_prompt(prompt: str, cwd: Optional[Path]) -> Optional[str]:
     if empty_dir and has_build_new_intent(scan):
         return (
             f"[estack auto-route] Empty project folder detected. Follow `{skill_ref('skills/new-project/SKILL.md')}`: "
-            f"lock the stack, default compatible web apps to Vercel with `@vercel/analytics`, select workers via "
-            f"`{route_cmd} <role> --providers <ids>` (per `{adapter_ref}`), scaffold strict tooling + `AGENTS.md` + "
-            f"`{setup_cmd} .`, run a `ui-ux` pass, and wire T3 project scripts."
+            f"lock the stack, default compatible web apps to Vercel with `@vercel/analytics`, fan out Phase 1 scaffold "
+            f"and UI tracks via `{route_cmd} <role> --providers <ids>` + `delegate_task` (per `{adapter_ref}`; do not "
+            f"write multi-file scaffolds directly in the main thread, even for same-model roles), scaffold strict "
+            f"tooling + `AGENTS.md` + `{setup_cmd} .`, run a delegated `ui-ux` pass, and wire T3 project scripts."
         )
 
     # 3. Repo onboarding
@@ -315,7 +316,8 @@ def route_prompt(prompt: str, cwd: Optional[Path]) -> Optional[str]:
     if UI_UX_RE.search(scan):
         return (
             f"[estack auto-route] UI/UX work detected. Follow `{skill_ref('skills/ui-ux/SKILL.md')}` "
-            f"and route UI implementation via `{route_cmd} ui_visual --providers <ids>`."
+            f"and delegate UI implementation to a fresh, scoped worker via `{route_cmd} ui_visual --providers <ids>` "
+            f"+ `delegate_task` (even when `ui_visual` matches the main thread's model)."
         )
 
     # 8. Substantial non-trivial engineering work in an existing non-empty workspace
@@ -323,8 +325,9 @@ def route_prompt(prompt: str, cwd: Optional[Path]) -> Optional[str]:
         extra = " (No `AGENTS.md` found yet; inspect repo tooling first.)" if is_git_repo and not has_agents_md else ""
         return (
             f"[estack auto-route] Non-trivial engineering task detected. Follow "
-            f"`{skill_ref('upstream-pstack/skills/poteto-mode/SKILL.md')}`: select permitted workers with "
-            f"`{route_cmd} <role> --providers <ids>` (per `{adapter_ref}`), verify with real repo checks, "
+            f"`{skill_ref('upstream-pstack/skills/poteto-mode/SKILL.md')}`: fan out scoped workers with "
+            f"`{route_cmd} <role> --providers <ids>` + `delegate_task` (per `{adapter_ref}`; do not code multi-file "
+            f"builds directly in the main thread, even for same-model roles), verify with real repo checks, "
             f"and update `.agents/handoff.md`."
             + extra
         )

@@ -1,15 +1,15 @@
 # Active Model Roster (`ACTIVE-ROLES.md`)
 
-> **Auto-generated from `models.json`** (last evaluated: `2026-12-28`). Run the `model-refresh` skill whenever new frontier models release, then regenerate via `scripts/sync-models.py`.
+> **Auto-generated from `models.json`** (last evaluated: `2026-12-29`). Run the `model-refresh` skill whenever new frontier models release, then regenerate via `scripts/sync-models.py`.
 
 ## Control Plane vs. Worker Plane (Default Effort → Hard / Escalate)
 
 | Role | Primary Target (Default) | Hard / Complex | Escalate Only | Benchmark / Rationale |
 | :--- | :--- | :--- | :--- | :--- |
 | **`orchestrator`** (Always-On Control Plane (Main Thread)) | `antigravity` / `gemini-4-neon` (`thought_level: "medium"`) | `high` | `xhigh` | Default planner. Check the active session for model limits and availability. |
-| **`backend_systems`** (Primary Heavy Backend & Core Systems Coder (Delegated)) | `claudeAgent` / `claude-opus-5-6` (`effort: "medium"`) | `high` | `xhigh` | Backend and core systems. Use high for difficult debugging. |
-| **`systems_wingman`** (Small-Task Offload, Swarm Sweeps & Unstick Debugger (Delegated)) | `codex` / `gpt-6.3-astra` (`reasoningEffort: "medium"`, `<220K` ctx) | `high` | `xhigh` | Scoped changes and debugging. Treat the context cap as local policy. |
-| **`ui_visual`** (UI/UX, Visual Parity & Frontend Craft (Delegated)) | `antigravity` / `gemini-4-neon` (`thought_level: "medium"`) | `high` | `xhigh` | Use high for detailed visual checks. |
+| **`backend_systems`** (Primary Heavy Backend & Core Systems Coder (Delegated)) | `claudeAgent` / `claude-opus-5-6` (`effort: "xhigh"`) | `xhigh` | `max` | Backend and core systems. Always dispatched at xhigh effort. |
+| **`systems_wingman`** (Small-Task Offload, Swarm Sweeps & Unstick Debugger (Delegated)) | `codex` / `gpt-6.3-astra` (`reasoningEffort: "xhigh"`, `<220K` ctx) | `xhigh` | `max` | Scoped changes and debugging at xhigh reasoning effort. Treat the context cap as local policy. |
+| **`ui_visual`** (UI/UX, Visual Parity & Frontend Craft (Delegated)) | `antigravity` / `gemini-4-neon` (`thought_level: "xhigh"`) | `xhigh` | `xhigh` | Always dispatched at highest available thought_level (xhigh) for UI design. |
 | **`review_audit`** (Adversarial Review, Testing & Deep Audits (Always Fresh Delegated)) | `antigravity` / `gemini-4-neon` (`thought_level: "high"`) | `high` | `xhigh` | Select reviewers against the actual author and permitted providers. |
 
 ## T3 `delegate_task` Exact Target Map
@@ -29,11 +29,11 @@
 
 Filter by user permission, model availability and prior attempts. Announce any fallback.
 
-- **`orchestrator`**: `antigravity/gemini-4-neon` (`medium`) → `antigravity/gemini-pro-orchestrator-neon` (`default`) → `antigravity/gemini-helium` (`high`) → `claudeAgent/claude-sonnet-5-6` (`medium`) → `codex/gpt-6.3-astra` (`medium`)
-- **`backend_systems`**: `claudeAgent/claude-opus-5-6` (`medium`) → `codex/gpt-6.3-astra` (`medium`) → `antigravity/claude-opus-5-5` (`medium`) → `antigravity/gemini-4-neon` (`high`)
-- **`systems_wingman`**: `codex/gpt-6.3-astra` (`medium`) → `claudeAgent/claude-sonnet-5-6` (`medium`) → `antigravity/gemini-4-neon` (`medium`)
-- **`ui_visual`**: `antigravity/gemini-4-neon` (`medium`) → `antigravity/gemini-4-carbon` (`medium`) → `claudeAgent/claude-sonnet-5-6` (`medium`) → `codex/gpt-6.3-astra` (`medium`)
-- **`review_audit`**: `antigravity/gemini-4-neon` (`high`) → `codex/gpt-6.3-astra` (`high`) → `antigravity/claude-opus-5-5` (`medium`) → `claudeAgent/claude-sonnet-5-6` (`medium`) → `antigravity/gemini-4-carbon` (`high`)
+- **`orchestrator`**: `antigravity/gemini-4-neon` (`medium`) → `antigravity/gemini-pro-orchestrator-neon` (`default`) → `antigravity/gemini-helium` (`high`) → `claudeAgent/claude-sonnet-5-6` (`xhigh`) → `codex/gpt-6.3-astra` (`xhigh`)
+- **`backend_systems`**: `claudeAgent/claude-opus-5-6` (`xhigh`) → `codex/gpt-6.3-astra` (`xhigh`) → `antigravity/claude-opus-5-5` (`high`) → `antigravity/gemini-4-neon` (`high`)
+- **`systems_wingman`**: `codex/gpt-6.3-astra` (`xhigh`) → `claudeAgent/claude-sonnet-5-6` (`xhigh`) → `antigravity/gemini-4-neon` (`medium`)
+- **`ui_visual`**: `antigravity/gemini-4-neon` (`xhigh`) → `antigravity/gemini-4-carbon` (`high`) → `claudeAgent/claude-sonnet-5-6` (`xhigh`) → `codex/gpt-6.3-astra` (`xhigh`)
+- **`review_audit`**: `antigravity/gemini-4-neon` (`high`) → `codex/gpt-6.3-astra` (`xhigh`) → `antigravity/claude-opus-5-5` (`high`) → `claudeAgent/claude-sonnet-5-6` (`xhigh`) → `antigravity/gemini-4-carbon` (`high`)
 
 ## Choosing reviewers and retrying a worker
 

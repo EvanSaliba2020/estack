@@ -21,7 +21,7 @@ The resolver returns `ready`, `reduced` or `unavailable`. An unavailable route r
 | `pstack` Concept | T3 Code Mapping |
 | :--- | :--- |
 | Same-vendor subagent on current checkout (no custom settings/worktree) | Native subagent tool (`invoke_subagent` in Antigravity, `Agent` in Claude Code, `spawn_agent` in Codex). |
-| **Cross-vendor specialist worker** (`backend_systems`, `systems_wingman`, `ui_visual`, `review_audit`) | **`delegate_task`** with `mode: "async"` and explicit `target` (`providerInstanceId`, `model`, `options`) from `ACTIVE-ROLES.md`. |
+| **Specialist worker** (`backend_systems`, `systems_wingman`, `ui_visual`, `review_audit` — including same-model roles) | **`delegate_task`** with `mode: "async"` and explicit `target` (`providerInstanceId`, `model`, `options`) from `ACTIVE-ROLES.md` (add `isolation: "worktree"` when running parallel writers). |
 | `environment: "cloud"` or parallel candidate needing an isolated checkout (`arena`, `interrogate`, `swarm`, parallel `feature`/`refactoring`) | **`delegate_task`** with `isolation: "worktree"`. Never create worktrees manually in the shell. |
 | `poteto-agent` kickoff | Keep `pstack`'s required first lines in the brief: `Read ~/.agent-stack/upstream-pstack/skills/poteto-mode/worker.md before anything else.` and (for `poteto-agent` roles) `Read ~/.agent-stack/upstream-pstack/skills/poteto-mode/SKILL.md in full, including its Principles section, before any work.` |
 | Flat delegation depth | Keep delegation flat (`orchestrator` to specialist worker, no nested worker-to-worker chains). Antigravity local CLI/desktop caps subagent nesting at depth 5, and delegated T3 children should do their assigned work directly. |
@@ -30,7 +30,11 @@ The resolver returns `ready`, `reduced` or `unavailable`. An unavailable route r
 
 ## 3. Dispatch, retries and evidence
 
-Use `backend_systems` for core systems, `systems_wingman` for targeted changes, `ui_visual` for interface work and `review_audit` for review. Stay in the active thread for coordination. For `arena`, filter candidates and judges with the same restrictions. Never expand the allowed set for a panel.
+Stay in the active thread as the **control plane** (plan, route, integrate, verify). Do not treat a Phase 1 scaffold or multi-file build as a quick local bootstrap in the main thread: after `orchestrator_capabilities`, run `scripts/route.py` for each needed role and fan out scoped workers in parallel before writing implementation files locally.
+
+**No same-model shortcut:** Even when a role (such as `ui_visual` or `review_audit`) resolves to the same model as the main thread (e.g., `antigravity/gemini-4-neon`), still delegate it to a fresh, scoped worker via `delegate_task` rather than writing those files in the control-plane thread. Delegation provides clean context, scoped file ownership, and parallel fan-out alongside `backend_systems` / `systems_wingman`—not just model switching. Write code directly in the main thread only for tiny 1–2 file fixes, small review/integration glue, explicit solo requests, or when no delegated provider is permitted.
+
+Use `backend_systems` for core systems, `systems_wingman` for targeted changes, `ui_visual` for interface/visual work and `review_audit` for review. For `arena`, filter candidates and judges with the same restrictions. Never expand the allowed set for a panel.
 
 For a review, pass `--author provider/model` using the actual author after failover. Add `--high-risk` for auth, billing, destructive migrations, concurrency or netcode. This requests two different reviewer vendors, both different from the author. Report a missing seat. If permitted, request a fresh same-vendor second pass with `--allow-same-vendor` and identify it explicitly.
 

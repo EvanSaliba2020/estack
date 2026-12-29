@@ -21,9 +21,9 @@ Take an empty or freshly created directory from a short idea to a clean, tested,
    - **Deployment target**: Determine whether the app should deploy on **Vercel**—default web apps, SPAs, and web games to **Vercel** unless the user specifies another host or the runtime requires stateful/non-serverless hosting (native/desktop binaries, persistent background workers, or dedicated game servers).
    - **Day-0 walking skeleton**: The smallest runnable vertical slice (e.g., 1 DB-backed API route + UI view, or 1 playable entity moving in a fixed-timestep loop with HUD).
 
-## Stage 2: Scaffold Clean Architecture (Delegate to `backend_systems`, or Active Fallback)
+## Stage 2: Scaffold Clean Architecture (Delegate to `backend_systems` / Parallel Tracks)
 
-Delegate the core repo scaffold to the active **`backend_systems`** model from `ACTIVE-ROLES.md` (`defaultEffort`, use the adapter for permitted retries)—or execute directly if the current thread is already running `backend_systems`:
+**Do not treat Phase 1 as a quick local bootstrap in the orchestrator thread.** Immediately after Stage 1, run `python3 ~/.agent-stack/scripts/route.py backend_systems --providers <ids>` (plus `systems_wingman` / `ui_visual` when independent tracks can run concurrently in worktrees) and fan out via `delegate_task`. Write the scaffold locally only if the user explicitly requested solo work or no delegated provider is permitted:
 
 - **Tooling from commit #1**:
   - `.gitignore` (include `.agents/handoff.md` so local orchestration checkpoints never dirty commits), strict typecheck config (e.g. TypeScript `strict: true`, `cargo clippy`), linter/formatter, and runnable `dev`, `build`, `typecheck`, `lint`, and `test` scripts.
@@ -43,7 +43,7 @@ Delegate the core repo scaffold to the active **`backend_systems`** model from `
 ## Stage 3: Initial Visual / Playable Pass (Delegate to `ui_visual`)
 
 When the project has a web UI or game visual layer:
-- Delegate to a fresh **`ui_visual`** worker from `ACTIVE-ROLES.md` (`defaultEffort`, `role: "implementation"`) following `ui-ux`:
+- Run `python3 ~/.agent-stack/scripts/route.py ui_visual --providers <ids>` and delegate to a fresh, scoped **`ui_visual`** worker via `delegate_task` (`defaultEffort`, `role: "implementation"`) following `ui-ux`—**even when `ui_visual` resolves to the same model as the orchestrator thread** (do not absorb UI/visual implementation into the main thread):
   - **Full-stack**: Set up clean base design tokens, responsive layout shell, and loading/empty/error primitives.
   - **Game dev**: Wire clean initial HUD/start overlay and, if helpful, generate 1–2 crisp placeholder sprites/icons via `image-generator`.
   - If web-based and browser checks are appropriate, verify the running app renders cleanly with zero console errors via T3's `preview_*` tools.

@@ -4,6 +4,15 @@ Tracks dated architectural upgrades, pruned rules, and trends evaluated via `mod
 
 ---
 
+## 2026-12-29 · Control-Plane Discipline & Same-Model Delegation Guard
+
+### Adopted
+- **No main-thread scaffold/build shortcut (`RULES.md`, `t3-pstack-adapter.md`, `skills/new-project/SKILL.md`, `hooks/prompt-router.py`)**: Explicitly keep the main thread in the control plane (plan, route, integrate, verify) and require immediate fan-out via `scripts/route.py` + `delegate_task` for Phase 1 greenfield scaffolds and multi-file builds, reserving direct main-thread edits for tiny 1–2 file fixes, integration glue, or explicit solo/single-provider work.
+- **Anti-shortcut rule for same-model roles (`RULES.md`, `t3-pstack-adapter.md`, `skills/ui-ux/SKILL.md`)**: Clarified that when a specialist role such as `ui_visual` or `review_audit` resolves to the same model as the orchestrator (`antigravity/gemini-4-neon`), it must still be delegated to a fresh, scoped worker for clean context, file ownership, and parallel fan-out alongside `backend_systems` / `systems_wingman`.
+- **Higher default thinking levels (`models.json`, `ACTIVE-ROLES.md`, `pstack-models.md`)**: Set all `claudeAgent` (`effort`) and `codex` (`reasoningEffort`) dispatches to `xhigh` (and Antigravity-hosted `claude-opus-5-5` to its highest supported `high`), and set Gemini `ui_visual` dispatches to the highest available `thought_level` (`xhigh` for `gemini-4-neon`, `high` for `gemini-4-carbon`).
+
+---
+
 ## 2026-12-28 · Reliability audit
 
 ### Adopted

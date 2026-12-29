@@ -42,10 +42,27 @@ class Selection(unittest.TestCase):
         result = route.select(CFG, "backend_systems", PROVIDERS, attempted=[previous],
                               exclude=["antigravity"], hard=True)
         self.assertEqual(result["targets"], [{"providerInstanceId": "codex",
-                          "model": "gpt-6.3-astra", "options": {"reasoningEffort": "high"}}])
+                          "model": "gpt-6.3-astra", "options": {"reasoningEffort": "xhigh"}}])
         for options in ({"models": []}, {"exclude": ["openai"]}, {"attempted": ["codex/gpt-6.3-astra"]}):
             self.assertEqual(route.select(CFG, "ui_visual", ["codex"], **options)["status"], "unavailable")
         self.assertEqual(route.select(CFG, "backend_systems", PROVIDERS, models=[previous])["targets"][0]["providerInstanceId"], "claudeAgent")
+
+    def test_effort_policies(self):
+        for role_name, role in CFG["roles"].items():
+            for entry in route.chain(role):
+                if entry["provider"] == "claudeAgent":
+                    self.assertEqual(entry["defaultEffort"], "xhigh", role_name)
+                    self.assertEqual(entry["hardEffort"], "xhigh", role_name)
+                elif entry["provider"] == "codex":
+                    self.assertEqual(entry["defaultEffort"], "xhigh", role_name)
+                    self.assertEqual(entry["hardEffort"], "xhigh", role_name)
+                elif entry["provider"] == "antigravity" and entry["vendor"] == "anthropic":
+                    self.assertEqual(entry["defaultEffort"], "high", role_name)
+                    self.assertEqual(entry["hardEffort"], "high", role_name)
+        ui_neon = route.select(CFG, "ui_visual", ["antigravity"], models=["antigravity/gemini-4-neon"])
+        self.assertEqual(ui_neon["targets"][0]["options"], {"thought_level": "xhigh"})
+        ui_carbon = route.select(CFG, "ui_visual", ["antigravity"], models=["antigravity/gemini-4-carbon"])
+        self.assertEqual(ui_carbon["targets"][0]["options"], {"thought_level": "high"})
 
     def test_reduced_independence(self):
         for author in ["", "unknown", "codex/gpt-6.3-astra"]:
