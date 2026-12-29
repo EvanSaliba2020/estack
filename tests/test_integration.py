@@ -148,6 +148,8 @@ class Installation(unittest.TestCase):
         data["hooks"]["PostToolUse"][0]["hooks"][0]["timeout"] = 90
         settings.write_text(json.dumps(data))
         skills = json.loads(overlay.read_text())
+        self.assertEqual([e["path"] for e in skills["entries"]],
+                         ["~/.agent-stack/skills", "~/.agent-stack/upstream-pstack/skills"])
         skills["entries"][0]["enabled"] = False
         overlay.write_text(json.dumps(skills))
         self.manage("install")
@@ -155,7 +157,76 @@ class Installation(unittest.TestCase):
         self.assertEqual(json.loads(overlay.read_text()), skills)
         health = json.loads(self.script("doctor", "--json", ok=False).stdout)
         self.assertEqual(health["failures"], ["Antigravity overlay registration"])
+        # Re-enable overlay, disable upstream pstack entry, and add personal + malformed entries
+        skills["entries"][0]["enabled"] = True
+        skills["entries"][1]["enabled"] = False
+        skills["entries"].append({"path": "~/my-skills"})
+        skills["entries"].append({"path": []})
+        overlay.write_text(json.dumps(skills))
+        self.manage("install")
+        self.assertEqual(json.loads(overlay.read_text()), skills)
+        health = json.loads(self.script("doctor", "--json", ok=False).stdout)
+        self.assertEqual(health["failures"], ["Antigravity pstack skills registration"])
         self.manage("uninstall")
+        self.assertEqual(json.loads(overlay.read_text())["entries"],
+                         [{"path": "~/my-skills"}, {"path": []}])
+
+    def test_antigravity_skills_migration_malformed_and_custom_root(self):
+        # 1. Upgrade from overlay-only skills.json with custom options + personal entry
+        overlay = self.home / ".gemini/config/skills.json"
+        overlay.parent.mkdir(parents=True, exist_ok=True)
+        overlay.write_text(json.dumps({"entries": [
+            {"path": "~/.agent-stack/skills", "exclude": ["ui-ux"]},
+            {"path": "~/personal-skills"},
+        ]}))
+        self.manage("install", SRC)
+        entries = json.loads(overlay.read_text())["entries"]
+        self.assertEqual(entries, [
+            {"path": "~/.agent-stack/skills", "exclude": ["ui-ux"]},
+            {"path": "~/personal-skills"},
+            {"path": "~/.agent-stack/upstream-pstack/skills"},
+        ])
+        self.script("doctor")
+        # 2. Malformed non-list entries must fail loudly without corrupting the file
+        bad_raw = json.dumps({"entries": "bad"})
+        overlay.write_text(bad_raw)
+        res = self.invoke(sys.executable, self.stack / "scripts/manage.py", "install", ok=False)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(overlay.read_text(), bad_raw)
+        health = json.loads(self.script("doctor", "--json", ok=False).stdout)
+        self.assertIn("Antigravity overlay registration", health["failures"])
+        self.assertIn("Antigravity pstack skills registration", health["failures"])
+        # Restore valid entries and uninstall cleanly
+        overlay.write_text(json.dumps({"entries": entries}))
+        self.manage("uninstall")
+        self.assertEqual(json.loads(overlay.read_text())["entries"], [{"path": "~/personal-skills"}])
+
+        # 3. Non-default AGENT_STACK_DIR outside $HOME/.agent-stack (with spaces)
+        custom = self.home / "custom dir/estack copy"
+        self.stack = custom
+        self.env["AGENT_STACK_DIR"] = str(custom)
+        self.manage("install", SRC)
+        custom_entries = [e["path"] for e in json.loads(overlay.read_text())["entries"]]
+        self.assertIn((custom / "skills").as_posix(), custom_entries)
+        self.assertIn((custom / "upstream-pstack/skills").as_posix(), custom_entries)
+        self.script("doctor")
+        self.manage("uninstall")
+        self.assertEqual(json.loads(overlay.read_text())["entries"], [{"path": "~/personal-skills"}])
+
+    def test_legacy_unmarked_codex_crlf_upgrade(self):
+        bodies = [("current", (SRC / "RULES.md").read_bytes())]
+        hist = subprocess.run(["git", "-C", str(SRC), "show", "a289cc2:RULES.md"], capture_output=True)
+        if hist.returncode == 0 and hist.stdout:
+            bodies.append(("a289cc2", hist.stdout))
+        for label, legacy_rules in bodies:
+            with self.subTest(revision=label):
+                marker = f"<!-- Also see global agent-stack rules at {self.stack / 'RULES.md'} -->".encode()
+                body_crlf = legacy_rules.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                self.rules.write_bytes(b"Personal\r\n\r\n" + marker + b"\r\n" + body_crlf + b"Added later\r\n")
+                self.manage("install", SRC)
+                self.script("doctor")
+                self.manage("uninstall")
+                self.assertEqual(self.rules.read_bytes(), b"Personal\r\nAdded later\r\n")
 
     @unittest.skipIf(os.name == "nt", "Requires file symlink privileges")
     def test_reinstall_shared_instructions(self):

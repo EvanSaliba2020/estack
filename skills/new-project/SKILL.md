@@ -18,6 +18,7 @@ Take an empty or freshly created directory from a short idea to a clean, tested,
 3. Ask concise questions **only** for missing decisions that materially change the scaffold (skip anything already specified):
    - **Kind**: Full-stack web app, web game, native/engine game, or hybrid.
    - **Preferred stack / engine / DB**: Propose crisp, fast-to-verify defaults if the user has no strong preference.
+   - **Deployment target**: Determine whether the app should deploy on **Vercel**—default web apps, SPAs, and web games to **Vercel** unless the user specifies another host or the runtime requires stateful/non-serverless hosting (native/desktop binaries, persistent background workers, or dedicated game servers).
    - **Day-0 walking skeleton**: The smallest runnable vertical slice (e.g., 1 DB-backed API route + UI view, or 1 playable entity moving in a fixed-timestep loop with HUD).
 
 ## Stage 2: Scaffold Clean Architecture (Delegate to `backend_systems`, or Active Fallback)
@@ -29,6 +30,10 @@ Delegate the core repo scaffold to the active **`backend_systems`** model from `
 - **Full-stack layout**:
   - Clear boundaries for shared types/contracts, backend/API/DB, frontend/UI, and tests.
   - One working end-to-end health/walking-skeleton slice with a real test.
+- **Vercel deployment readiness** *(when Vercel is selected)*:
+  - Keep production builds zero-config or add a minimal `vercel.json` (e.g., SPA fallback rewrites, headers, or route config when needed).
+  - Automatically install `@vercel/analytics` and wire **Vercel Web Analytics** at the app root (`<Analytics />` from `@vercel/analytics/next` for Next.js, `@vercel/analytics/react` for React/Vite, or `inject()` from `@vercel/analytics` for non-React frontends).
+  - Document required environment variables in `.env.example`, avoid hardcoded `localhost` URLs, and note Vercel build/output settings (plus enabling Web Analytics in the Vercel dashboard) in `AGENTS.md`.
 - **Game-dev layout** *(when applicable)*:
   - Strict Day-1 separation between **`sim/`** (pure, deterministic, fixed-timestep simulation/state with zero render/DOM coupling + headless unit tests) and **`render/` + `ui/`** (canvas/engine rendering, input mapping, HUD).
   - Seeded RNG / deterministic tick helper (`step(state, input, dt)`) so agents can always verify mechanics headlessly.

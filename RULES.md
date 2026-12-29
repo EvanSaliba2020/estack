@@ -17,6 +17,7 @@ Shared rules across Claude Code, Antigravity (Gemini), and Codex inside T3 Code.
 ## Guardrails
 
 - **Full-stack:** Keep shared types synced across database schema, API boundary, and UI. Handle loading, empty, error, and happy states explicitly. Never weaken auth or validation to pass tests.
+- **Deployment (web apps):** Evaluate deployment fit early and default compatible web apps and sites to **Vercel** unless the repo/user specifies another host or the runtime requires stateful/non-serverless hosting (e.g., native/desktop apps, persistent workers, or dedicated game servers). Keep Vercel-targeted apps deploy-ready (standard build output, `vercel.json` rewrites/headers when needed, `.env.example`, no hardcoded `localhost` URLs) and automatically install and wire **Vercel Web Analytics** (`@vercel/analytics`: `<Analytics />` via `@vercel/analytics/next` or `@vercel/analytics/react`, or `inject()` for non-React frontends).
 - **Game dev (when applicable):** Build a playable vertical slice first. Keep simulation logic deterministic and separate from rendering and input for headless testing. Respect fixed-timestep math and avoid hot-loop allocations.
 
 ## Overlay skills

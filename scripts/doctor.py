@@ -11,7 +11,8 @@ import tempfile
 
 sys.dont_write_bytecode = True
 from roster import render_files
-from wiring import CONFIG, RULES, links, matches, read_json, registrations, rule_body, skill_path
+from wiring import (ANTIGRAVITY_SKILL_TREES, CONFIG, RULES, links, matches,
+                    read_json, registrations, rule_body, skill_variants)
 
 
 def probe(provider, event, cmd, directory):
@@ -95,12 +96,14 @@ def check_install(root):
             check(name, False)
     try:
         entries = read_json(home / ".gemini/config/skills.json").get("entries", [])
-        variants = {skill_path(root), str(root / "skills"), (root / "skills").as_posix()}
-        check("Antigravity overlay registration", any(
-            isinstance(e, dict) and e.get("path") in variants and e.get("enabled", True) is True
-            for e in entries))
     except errors:
-        check("Antigravity overlay registration", False)
+        entries = None
+    for label, sub in ANTIGRAVITY_SKILL_TREES:
+        variants = skill_variants(root, sub)
+        check(label, isinstance(entries, list) and any(
+            isinstance(e, dict) and isinstance(e.get("path"), str)
+            and e.get("path") in variants and e.get("enabled", True) is True
+            for e in entries))
 
     with tempfile.TemporaryDirectory(prefix="estack-doctor-") as folder:
         directory = Path(folder)

@@ -15,8 +15,8 @@ Create a single concise, accurate repo-local `AGENTS.md` shared by **Claude Code
 ## Steps
 
 1. **Inspect the repository** (read-only first):
-   - Check top-level files (`package.json`, `pnpm-lock.yaml`/`bun.lock`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `project.godot`, `*.csproj`/`Assets/`, `Makefile`, `docker-compose*`, `.github/workflows/*`).
-   - Classify the repo: **full-stack**, **game dev**, or **hybrid**.
+   - Check top-level files (`package.json`, `pnpm-lock.yaml`/`bun.lock`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `project.godot`, `*.csproj`/`Assets/`, `Makefile`, `docker-compose*`, `vercel.json`, `fly.toml`, `netlify.toml`, `.github/workflows/*`).
+   - Classify the repo: **full-stack**, **game dev**, or **hybrid**, and determine its deployment target (default compatible web apps to **Vercel** unless another host is already configured or the app requires stateful/native hosting).
    - Detect exact runnable commands for: `dev`, `build`, `typecheck`, `lint`, `test` (unit/integration/E2E), and DB migrations if present.
    - **Game-dev detection**: check for web engines (`three`, `phaser`, `pixi.js`, `babylonjs`, `kaplay`/`kaboom`, Canvas/WebGL), Godot (`project.godot` → `godot --headless --quit` / GUT/GdUnit), Bevy/Rust (`Cargo.toml` → `cargo test` / `cargo clippy`), or Unity (`*.csproj` / `ProjectSettings/`). Note how simulation/state can be tested headlessly and how a playable build runs.
    - Check if `AGENTS.md`, `GEMINI.md`, or `CLAUDE.md` already exist; preserve existing project-specific wisdom when merging.
@@ -26,6 +26,7 @@ Create a single concise, accurate repo-local `AGENTS.md` shared by **Claude Code
    - **Directory Map**: Key folders (backend/API, frontend/UI, shared types, game simulation vs. render/assets, tests).
    - **Commands**: Exact copy-pasteable commands for dev server, build, typecheck, lint, test, migrations, and (for games) headless simulation tests or playable build launch.
    - **Architecture & Boundaries**: Data flow, state management, auth model, or game loop / fixed-timestep / scene structure.
+   - **Deployment**: Target host (**Vercel** by default for compatible web apps, with build/output settings, `.env.example` vars, and `@vercel/analytics` Web Analytics wired at the app root—installing it if missing on a Vercel-targeted web app—or rationale if another/non-serverless host applies).
    - **Verification & Playtest Path**: How agents prove changes work (API/DB tests, T3 `preview_*` browser checks for web apps & web games, or headless sim ticks for native engines).
    - **Repo-Specific Invariants**: Non-obvious gotchas, forbidden patterns, or performance/frame-budget constraints.
 

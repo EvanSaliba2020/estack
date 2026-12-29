@@ -13,8 +13,9 @@ import sys
 import tempfile
 
 from roster import sync
-from wiring import (CONFIG, EVENTS, RULES, linked, links, managed_commands,
-                    read_json, registrations, rule_body, skill_path)
+from wiring import (ANTIGRAVITY_SKILL_TREES, CONFIG, EVENTS, RULES, linked, links,
+                    managed_commands, read_json, registrations, rule_body,
+                    skill_path, skill_variants)
 
 
 def write(path, content, backup=True):
@@ -82,23 +83,36 @@ def manage_json(root, home, remove):
     path = home / ".gemini/config/skills.json"
     data = read_json(path)
     entries = data.get("entries", [])
-    variants = {skill_path(root), str(root / "skills"), (root / "skills").as_posix()}
-    keep = [e for e in entries if not isinstance(e, dict) or e.get("path") not in variants]
-    if not remove:
-        if len(keep) != len(entries):
-            return
-        keep.append({"path": skill_path(root)})
+    if not isinstance(entries, list):
+        raise ValueError(f"Expected a list for entries in {path}")
+    if remove:
+        all_variants = set().union(*(skill_variants(root, sub) for _, sub in ANTIGRAVITY_SKILL_TREES))
+        keep = [e for e in entries if not (isinstance(e, dict) and isinstance(e.get("path"), str)
+                                           and e.get("path") in all_variants)]
+    else:
+        keep = list(entries)
+        for _, sub in ANTIGRAVITY_SKILL_TREES:
+            variants = skill_variants(root, sub)
+            if not any(isinstance(e, dict) and isinstance(e.get("path"), str)
+                       and e.get("path") in variants for e in keep):
+                keep.append({"path": skill_path(root, sub)})
     if keep != entries:
         data["entries"] = keep
         write_json(path, data)
 
 
+LEGACY_RULE_DIGESTS = {
+    27: "f6f7951826a5ad3e6d5e8b959c5baddc43c4fbdec72193643b1b4306412dada8",
+    28: "6f612a341b128dc3704366423886c42c9962988dfb46a273a17f7e9c17adf9c7",
+}
+
+
 def legacy_tail(data, current):
-    """Remove only an exact current or fefd3e2 rules block from the old unmarked format."""
+    """Remove only an exact current or known historical rules block from the old unmarked format."""
     lines = data.splitlines(keepends=True)
-    for size in (len(current.splitlines()), 27):
+    for size in (len(current.splitlines()), *LEGACY_RULE_DIGESTS):
         chunk = b"".join(lines[:size]).replace(b"\r\n", b"\n").rstrip()
-        if chunk == current or hashlib.sha256(chunk).hexdigest() == "f6f7951826a5ad3e6d5e8b959c5baddc43c4fbdec72193643b1b4306412dada8":
+        if chunk == current or hashlib.sha256(chunk).hexdigest() == LEGACY_RULE_DIGESTS.get(size):
             return b"".join(lines[size:])
     raise ValueError("Unrecognized legacy rules. Original text left in place.")
 
@@ -220,7 +234,8 @@ class Bindings:
                     if marker.encode() in data:
                         prefix, suffix = data.split(marker.encode(), 1)
                         original = suffix.lstrip(b"\r\n")
-                        data = prefix.removesuffix(b"\n") + legacy_tail(original, body)
+                        clean_prefix = prefix[:-2] if prefix.endswith(b"\r\n") else prefix.removesuffix(b"\n")
+                        data = clean_prefix + legacy_tail(original, body)
                         break
             else:
                 imports = {body, body.replace(source.as_posix().encode(), b"~/.agent-stack/RULES.md")}

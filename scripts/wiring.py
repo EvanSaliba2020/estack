@@ -80,5 +80,17 @@ def rule_body(root, provider):
     return f"@[agent-stack-rules]({source.as_posix()})"
 
 
-def skill_path(root):
-    return "~/.agent-stack/skills" if root == Path.home() / ".agent-stack" else (root / "skills").as_posix()
+ANTIGRAVITY_SKILL_TREES = (
+    ("Antigravity overlay registration", "skills"),
+    ("Antigravity pstack skills registration", "upstream-pstack/skills"),
+)
+
+
+def skill_path(root, subpath="skills"):
+    return (f"~/.agent-stack/{subpath}" if root == Path.home().resolve() / ".agent-stack"
+            else (root / subpath).as_posix())
+
+
+def skill_variants(root, subpath="skills"):
+    target = root / subpath
+    return {skill_path(root, subpath), str(target), target.as_posix()}
