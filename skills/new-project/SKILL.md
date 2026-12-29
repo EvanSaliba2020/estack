@@ -54,8 +54,7 @@ When the project has a web UI or game visual layer:
 2. **T3 Code project wiring (when running inside T3 Code):** Check `t3_project_list` for the current repo. If registered (or after creating it), call `t3_project_update` to set:
    - `defaultModelSelection` to the active `orchestrator` primary model from `~/.agent-stack/models.json` (e.g., `antigravity` / `gemini-4-neon` with `thought_level: "medium"`).
    - 1-click toolbar `scripts` for `dev` (`play`), `test` (`test`), `lint` (`lint`), `build` (`build`), plus a dependency-install setup script with `runOnWorktreeCreate: true` so delegated worktrees boot ready to test.
-3. Create a clean initial commit (e.g., `chore: scaffold <project> walking skeleton`) and write the initial `.agents/handoff.md` checkpoint.
-4. Offer once:
-   - Running `pstack`'s `create-verification-skill` to lock in an end-to-end app verification skill.
-   - Adding a fast repo-local post-edit format/typecheck hook.
-5. Hand back a concise summary so subsequent features flow straight into `/poteto-mode`.
+3. Run `python3 ~/.agent-stack/scripts/setup-verify-hook.py .` to auto-configure `.agents/verify-fast.json` when fast checks are detected (so `hooks/verify-fast.py` automatically validates edits across all 3 harnesses from commit #1).
+4. Create a clean initial commit (e.g., `chore: scaffold <project> walking skeleton`) and write the initial `.agents/handoff.md` checkpoint.
+5. Offer once: running `pstack`'s `create-verification-skill` to lock in an end-to-end app verification skill.
+6. Hand back a concise summary so subsequent features flow straight into `/poteto-mode`.

@@ -20,6 +20,19 @@ Shared rules across Claude Code, Antigravity (Gemini), and Codex inside T3 Code.
 - **Deployment (web apps):** Evaluate deployment fit early and default compatible web apps and sites to **Vercel** unless the repo/user specifies another host or the runtime requires stateful/non-serverless hosting (e.g., native/desktop apps, persistent workers, or dedicated game servers). Keep Vercel-targeted apps deploy-ready (standard build output, `vercel.json` rewrites/headers when needed, `.env.example`, no hardcoded `localhost` URLs) and automatically install and wire **Vercel Web Analytics** (`@vercel/analytics`: `<Analytics />` via `@vercel/analytics/next` or `@vercel/analytics/react`, or `inject()` for non-React frontends).
 - **Game dev (when applicable):** Build a playable vertical slice first. Keep simulation logic deterministic and separate from rendering and input for headless testing. Respect fixed-timestep math and avoid hot-loop allocations.
 
+## Auto-trigger routing (natural prompts)
+
+Even when the user does not type a `/slash` command or skill name, match intent automatically (skip heavy ceremonies for pure questions, trivial 1-file tweaks, or explicit solo requests):
+
+- **Empty folder + build/create app or site** → `new-project` (stack lock, Vercel + `@vercel/analytics`, `AGENTS.md`, `setup-verify-hook.py`, `ui-ux`, T3 scripts).
+- **Onboard / bootstrap existing repo** → `repo-init` (`AGENTS.md`, Vercel check, T3 scripts, `setup-verify-hook.py`).
+- **Multi-file feature, bug fix, or refactor** → `poteto-mode` (`scripts/route.py`, scoped workers, tests, `.agents/handoff.md`).
+- **Review diff/PR or check before push** → `interrogate` (or `deep-audit` for security/perf/a11y/architecture) using `scripts/route.py review_audit --providers <ids> --author <actual-author>`.
+- **Compare approaches / design bake-off** → `arena` (T3 worktrees) or `architect`.
+- **UI/UX design, layout, or visual polish** → `ui-ux` routed via `scripts/route.py ui_visual --providers <ids>`.
+- **Resume / continue prior session** → read `.agents/handoff.md` and verify against `git status`/`git diff`.
+- **Stack health, model swaps, or upstream updates** → `estack-status`, `model-refresh`, or `stack-radar`.
+
 ## Overlay skills
 
 - `estack-status`: Render the interactive T3 Code status dashboard.

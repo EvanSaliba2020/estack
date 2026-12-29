@@ -17,6 +17,54 @@ from wiring import (ANTIGRAVITY_SKILL_TREES, CONFIG, RULES, links, matches,
 
 def probe(provider, event, cmd, directory):
     agy = provider == "antigravity"
+    if event in ("PreInvocation", "UserPromptSubmit"):
+        with tempfile.TemporaryDirectory(prefix="estack-prompt-probe-") as standalone:
+            empty_dir = Path(standalone)
+            nested_empty = directory / "empty-child"
+            nested_empty.mkdir(exist_ok=True)
+            if agy:
+                payloads = [
+                    {"hookEventName": "PreInvocation", "invocationNum": 0,
+                     "lastUserInput": "Build a new portfolio web app", "cwd": str(empty_dir)},
+                    {"hookEventName": "PreInvocation", "invocationNum": 1,
+                     "lastUserInput": "Build a new portfolio web app", "cwd": str(empty_dir)},
+                    {"hookEventName": "PreInvocation", "invocationNum": 0,
+                     "lastUserInput": "Build a new portfolio web app", "cwd": str(nested_empty)},
+                ]
+            else:
+                payloads = [
+                    {"hook_event_name": "UserPromptSubmit",
+                     "prompt": "Build a new portfolio web app", "cwd": str(empty_dir)},
+                    {"hook_event_name": "UserPromptSubmit",
+                     "prompt": "ok", "cwd": str(empty_dir)},
+                    {"hook_event_name": "UserPromptSubmit",
+                     "prompt": "Build a new portfolio web app", "cwd": str(nested_empty)},
+                ]
+            for index, payload in enumerate(payloads):
+                result = subprocess.run(cmd, shell=True, input=json.dumps(payload), cwd=empty_dir, timeout=5,
+                                        capture_output=True, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                if result.returncode:
+                    return False
+                if agy:
+                    response = json.loads(result.stdout)
+                    steps = response.get("injectSteps") or []
+                    msg = steps[0].get("systemMessage", {}).get("systemMessage", "") if steps else ""
+                    if index == 0 and "new-project" not in msg:
+                        return False
+                    if index == 1 and response != {}:
+                        return False
+                    if index == 2 and "new-project" in msg:
+                        return False
+                elif index == 0:
+                    response = json.loads(result.stdout)
+                    out = response.get("hookSpecificOutput") or {}
+                    if out.get("hookEventName") != "UserPromptSubmit" or "new-project" not in out.get("additionalContext", ""):
+                        return False
+                elif index == 1 and result.stdout.strip() != "":
+                    return False
+                elif index == 2 and "new-project" in result.stdout:
+                    return False
+        return True
     if event == "PreToolUse":
         payloads = [
             {"toolCall": {"name": "run_command", "args": {"CommandLine": value}}}
@@ -79,9 +127,10 @@ def check_install(root):
     overlay = len(list((root / "skills").glob("*/SKILL.md")))
     check("Upstream pstack skills", upstream >= 50)
     check("Overlay skills", overlay >= 7)
-    for name in ["hooks/safety-guard.py", "hooks/verify-fast.py", "scripts/telemetry.py",
-                 "scripts/setup-verify-hook.py", "scripts/radar-digest.py", "scripts/route.py",
-                 "scripts/manage.py", "assets/status.html", "scripts/render-status.py", "scripts/sync-models.py"]:
+    for name in ["hooks/safety-guard.py", "hooks/verify-fast.py", "hooks/prompt-router.py",
+                 "scripts/telemetry.py", "scripts/setup-verify-hook.py", "scripts/radar-digest.py",
+                 "scripts/route.py", "scripts/manage.py", "assets/status.html",
+                 "scripts/render-status.py", "scripts/sync-models.py"]:
         check(name, (root / name).is_file())
     for name, src in links(root):
         check(name, matches(home / name, src))
@@ -117,16 +166,34 @@ def check_install(root):
                 settings = read_json(home / name)
             except errors:
                 settings = {}
-            for key, event, matcher, hook in registrations(root, provider):
+            for key, event, matcher, hook, flat in registrations(root, provider):
                 try:
-                    groups = settings.get(key, {}).get(event, [])
-                    registered = any(
-                        h.get("command") == hook["command"] and h.get("type") == hook["type"]
-                        and h.get("enabled", True) is True
-                        and h.get("timeout", hook.get("timeout", 0)) >= hook.get("timeout", 0)
-                        for g in groups if isinstance(g, dict) and g.get("matcher") == matcher
-                        and g.get("enabled", True) is True
-                        for h in g.get("hooks", []) if isinstance(h, dict))
+                    container = settings.get(key, {})
+                    if not isinstance(container, dict) or container.get("enabled", True) is not True:
+                        registered = False
+                    else:
+                        groups = container.get(event, [])
+                        if flat:
+                            registered = isinstance(groups, list) and any(
+                                isinstance(h, dict) and isinstance(h.get("command"), str)
+                                and h.get("command") == hook["command"]
+                                and h.get("type") == hook["type"]
+                                and h.get("enabled", True) is True
+                                and isinstance(h.get("timeout", hook.get("timeout", 0)), (int, float))
+                                and h.get("timeout", hook.get("timeout", 0)) >= hook.get("timeout", 0)
+                                for h in groups)
+                        else:
+                            registered = isinstance(groups, list) and any(
+                                isinstance(h, dict) and isinstance(h.get("command"), str)
+                                and h.get("command") == hook["command"]
+                                and h.get("type") == hook["type"]
+                                and h.get("enabled", True) is True
+                                and isinstance(h.get("timeout", hook.get("timeout", 0)), (int, float))
+                                and h.get("timeout", hook.get("timeout", 0)) >= hook.get("timeout", 0)
+                                for g in groups if isinstance(g, dict) and isinstance(g.get("hooks"), list)
+                                and (g.get("matcher") in (None, "") if matcher is None else g.get("matcher") == matcher)
+                                and g.get("enabled", True) is True
+                                for h in g["hooks"])
                     ok = registered and probe(provider, event, hook["command"], directory)
                 except errors:
                     ok = False

@@ -14,7 +14,12 @@ RULES = {"antigravity": ".gemini/config/AGENTS.md",
 MATCHERS = {"antigravity": ("run_command", "edit_file|write_file"),
             "claudeAgent": ("Bash", "Edit|Write|MultiEdit"),
             "codex": ("^(?:Bash|shell|exec_command)$", "^(?:apply_patch|edit_file|write_file)$")}
-EVENTS = {"PreToolUse": "safety-guard", "PostToolUse": "verify-fast"}
+EVENTS = {
+    "PreToolUse": "safety-guard",
+    "PostToolUse": "verify-fast",
+    "PreInvocation": "prompt-router",
+    "UserPromptSubmit": "prompt-router",
+}
 
 
 def read_json(path):
@@ -32,12 +37,20 @@ def command(root, script):
 
 
 def registrations(root, provider):
-    for (event, script), matcher in zip(EVENTS.items(), MATCHERS[provider]):
+    tool_events = (("PreToolUse", "safety-guard", 5), ("PostToolUse", "verify-fast", 20))
+    for (event, script, timeout), matcher in zip(tool_events, MATCHERS[provider]):
         hook = {"type": "command", "command": command(root, script)}
         if provider != "claudeAgent":
-            hook["timeout"] = 5 if event == "PreToolUse" else 20
+            hook["timeout"] = timeout
         key = "agent-stack-" + script if provider == "antigravity" else "hooks"
-        yield key, event, matcher, hook
+        yield key, event, matcher, hook, False
+    prompt_hook = {"type": "command", "command": command(root, "prompt-router")}
+    if provider != "claudeAgent":
+        prompt_hook["timeout"] = 5
+    if provider == "antigravity":
+        yield "agent-stack-prompt-router", "PreInvocation", None, prompt_hook, True
+    else:
+        yield "hooks", "UserPromptSubmit", None, prompt_hook, False
 
 
 def managed_commands(root, script):

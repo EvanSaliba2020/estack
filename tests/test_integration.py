@@ -143,10 +143,19 @@ class Installation(unittest.TestCase):
     def test_reinstall_preserves_hook_and_overlay_options(self):
         self.manage("install", SRC)
         settings = self.home / ".claude/settings.json"
+        agy_hooks = self.home / ".gemini/config/hooks.json"
         overlay = self.home / ".gemini/config/skills.json"
         data = json.loads(settings.read_text())
+        self.assertIn("UserPromptSubmit", data["hooks"])
+        self.assertNotIn("matcher", data["hooks"]["UserPromptSubmit"][0])
+        agy_data = json.loads(agy_hooks.read_text())
+        self.assertIsInstance(agy_data["agent-stack-prompt-router"]["PreInvocation"][0]["command"], str)
         data["hooks"]["PostToolUse"][0]["hooks"][0]["timeout"] = 90
+        data["hooks"]["UserPromptSubmit"][0]["hooks"].append({"type": "command", "command": "echo keep-prompt"})
         settings.write_text(json.dumps(data))
+        agy_data["agent-stack-prompt-router"]["PreInvocation"][0]["timeout"] = 12
+        agy_data["agent-stack-prompt-router"]["PreInvocation"].append({"type": "command", "command": "echo keep-agy"})
+        agy_hooks.write_text(json.dumps(agy_data))
         skills = json.loads(overlay.read_text())
         self.assertEqual([e["path"] for e in skills["entries"]],
                          ["~/.agent-stack/skills", "~/.agent-stack/upstream-pstack/skills"])
@@ -154,6 +163,7 @@ class Installation(unittest.TestCase):
         overlay.write_text(json.dumps(skills))
         self.manage("install")
         self.assertEqual(json.loads(settings.read_text()), data)
+        self.assertEqual(json.loads(agy_hooks.read_text()), agy_data)
         self.assertEqual(json.loads(overlay.read_text()), skills)
         health = json.loads(self.script("doctor", "--json", ok=False).stdout)
         self.assertEqual(health["failures"], ["Antigravity overlay registration"])
@@ -170,6 +180,26 @@ class Installation(unittest.TestCase):
         self.manage("uninstall")
         self.assertEqual(json.loads(overlay.read_text())["entries"],
                          [{"path": "~/my-skills"}, {"path": []}])
+        self.assertEqual(
+            [h["command"] for g in json.loads(settings.read_text())["hooks"]["UserPromptSubmit"] for h in g["hooks"]],
+            ["echo keep-prompt"],
+        )
+        self.assertEqual(
+            [h["command"] for h in json.loads(agy_hooks.read_text())["agent-stack-prompt-router"]["PreInvocation"]],
+            ["echo keep-agy"],
+        )
+
+    def test_malformed_sibling_hook_group_and_array_command(self):
+        self.manage("install", SRC)
+        settings = self.home / ".claude/settings.json"
+        data = json.loads(settings.read_text())
+        # Broken sibling group before valid group must not cause order-dependent TypeError in doctor
+        data["hooks"]["UserPromptSubmit"].insert(0, {"hooks": None})
+        data["hooks"]["UserPromptSubmit"][1]["hooks"].append({"type": "command", "command": ["bad"]})
+        settings.write_text(json.dumps(data))
+        self.script("doctor")
+        self.manage("install")
+        self.manage("uninstall")
 
     def test_antigravity_skills_migration_malformed_and_custom_root(self):
         # 1. Upgrade from overlay-only skills.json with custom options + personal entry

@@ -191,7 +191,8 @@ See the [generated role roster](./ACTIVE-ROLES.md) for targets, effort levels an
 ├── scripts/setup-verify-hook.py# Auto-detects fast repo checks and writes .agents/verify-fast.json
 ├── scripts/radar-digest.py     # Upstream and local health digest for weekly scheduled stack-radar runs
 ├── hooks/safety-guard.py       # PreToolUse destructive-command and secret-leak guard (all 3 tools)
-├── hooks/verify-fast.py        # Opt-in per-repo PostToolUse fast auto-verify hook (all 3 tools)
+├── hooks/verify-fast.py        # Per-repo PostToolUse fast auto-verify hook (all 3 tools)
+├── hooks/prompt-router.py      # Zero-token prompt-to-workflow auto-router (PreInvocation / UserPromptSubmit)
 ├── skills/
 │   ├── estack-status/          # Renders a live inline T3 Code status dashboard
 │   ├── model-refresh/          # Benchmarks new models and updates models.json

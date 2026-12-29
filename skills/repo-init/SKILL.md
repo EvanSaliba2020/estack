@@ -35,9 +35,8 @@ Create a single concise, accurate repo-local `AGENTS.md` shared by **Claude Code
    - **New repos / no `CLAUDE.md`**: Do **not** create `CLAUDE.md`. Claude Code reads `AGENTS.md` natively when no `CLAUDE.md` is present.
    - **Existing `CLAUDE.md`**: Because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` when both exist, either consolidate its contents into `AGENTS.md` (if safe to remove `CLAUDE.md`) or add `@AGENTS.md` to the top of `CLAUDE.md`.
 
-4. **Verify, Wire T3 Project & Offer Next-Level Tooling**:
+4. **Verify, Enable Auto-Verify & Wire T3 Project**:
    - Run the cheapest read-only check (e.g., `typecheck` or `lint`) to confirm documented commands work.
+   - If `.agents/verify-fast.json` does not exist yet, run `python3 ~/.agent-stack/scripts/setup-verify-hook.py .` so `estack`'s cross-harness post-edit auto-verify hook (`hooks/verify-fast.py`) catches typecheck/lint/syntax errors automatically on every edit.
    - **T3 Code project wiring (when running inside T3 Code):** Check `t3_project_list` for the current repo; if found, offer or update via `t3_project_update` to set `defaultModelSelection` to the active `orchestrator` (`~/.agent-stack/models.json`) and register 1-click toolbar `scripts` (`dev`, `test`, `lint`, `build`, plus `runOnWorktreeCreate: true` for dependency install).
-   - Offer (once, concisely) two optional repo-local upgrades if missing:
-     1. Running `pstack`'s `create-verification-skill` to teach agents how to drive this specific app or game end-to-end.
-     2. Opting the repo into `estack`'s fast cross-harness post-edit auto-verify hook (`hooks/verify-fast.py`) by running `python3 ~/.agent-stack/scripts/setup-verify-hook.py .` (creates `.agents/verify-fast.json` with typecheck/lint checks under a shared timeout that feed compiler errors directly back to coding workers before review).
+   - Offer (once, concisely): running `pstack`'s `create-verification-skill` to teach agents how to drive this specific app or game end-to-end.

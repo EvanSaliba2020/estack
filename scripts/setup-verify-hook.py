@@ -145,6 +145,10 @@ def main() -> int:
         print(f"Already exists: {out_path} (pass --force to overwrite)")
         return 0
 
+    if not checks and not args.force:
+        print("verify-fast skipped: no checks detected; .agents/verify-fast.json not written.")
+        return 0
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {out_path} with {len(checks)} check(s): {[c['name'] for c in checks]}")

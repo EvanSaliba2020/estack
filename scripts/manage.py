@@ -41,29 +41,48 @@ def write_json(path, data, backup=True):
 
 
 def merge_hooks(root, provider, data, remove):
-    for key, event, matcher, hook in registrations(root, provider):
+    for key, event, matcher, hook, flat in registrations(root, provider):
         known = managed_commands(root, EVENTS[event])
         group = data.setdefault(key, {})
+        if not isinstance(group, dict):
+            raise ValueError(f"Expected an object for {key}")
         entries = group.get(event, [])
+        if not isinstance(entries, list):
+            raise ValueError(f"Expected a list for {key}.{event}")
         kept = []
         registered = False
-        for entry in entries:
-            if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
-                kept.append(entry)
-                continue
-            other = []
-            for item in entry["hooks"]:
-                if not isinstance(item, dict) or item.get("command") not in known:
-                    other.append(item)
-                elif not remove and not registered and entry.get("matcher") == matcher:
-                    other.append({**hook, **item, "type": hook["type"], "command": hook["command"]})
+        if flat:
+            for item in entries:
+                cmd_val = item.get("command") if isinstance(item, dict) else None
+                if not isinstance(cmd_val, str) or cmd_val not in known:
+                    kept.append(item)
+                elif not remove and not registered:
+                    kept.append({**hook, **item, "type": hook["type"], "command": hook["command"]})
                     registered = True
-            if not entry["hooks"]:
-                kept.append(entry)
-            if other:
-                kept.append({**entry, "hooks": other})
-        if not remove and not registered:
-            kept.append({"matcher": matcher, "hooks": [hook]})
+            if not remove and not registered:
+                kept.append(hook)
+        else:
+            for entry in entries:
+                if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
+                    kept.append(entry)
+                    continue
+                other = []
+                entry_matches = (entry.get("matcher") in (None, "") if matcher is None
+                                 else entry.get("matcher") == matcher)
+                for item in entry["hooks"]:
+                    cmd_val = item.get("command") if isinstance(item, dict) else None
+                    if not isinstance(cmd_val, str) or cmd_val not in known:
+                        other.append(item)
+                    elif not remove and not registered and entry_matches:
+                        other.append({**hook, **item, "type": hook["type"], "command": hook["command"]})
+                        registered = True
+                if not entry["hooks"]:
+                    kept.append(entry)
+                if other:
+                    kept.append({**entry, "hooks": other})
+            if not remove and not registered:
+                new_group = {"hooks": [hook]} if matcher is None else {"matcher": matcher, "hooks": [hook]}
+                kept.append(new_group)
         if kept:
             group[event] = kept
         elif entries:
@@ -104,6 +123,7 @@ def manage_json(root, home, remove):
 LEGACY_RULE_DIGESTS = {
     27: "f6f7951826a5ad3e6d5e8b959c5baddc43c4fbdec72193643b1b4306412dada8",
     28: "6f612a341b128dc3704366423886c42c9962988dfb46a273a17f7e9c17adf9c7",
+    29: "2e7155284fac3410d7d30519a73d78c35f6a0d10c62c973f903560429e649c19",
 }
 
 
