@@ -64,6 +64,20 @@ class Selection(unittest.TestCase):
         ui_carbon = route.select(CFG, "ui_visual", ["antigravity"], models=["antigravity/gemini-4-carbon"])
         self.assertEqual(ui_carbon["targets"][0]["options"], {"thought_level": "high"})
 
+    def test_never_default_claude_sonnet(self):
+        import copy
+        for role_name, role in CFG["roles"].items():
+            for entry in route.chain(role):
+                if entry["vendor"] == "anthropic":
+                    self.assertNotIn("sonnet", entry["model"].lower(), role_name)
+                    self.assertNotIn("sonnet", (entry.get("alias") or "").lower(), role_name)
+                    self.assertIn("opus", entry["model"].lower(), role_name)
+        bad_cfg = copy.deepcopy(CFG)
+        bad_cfg["roles"]["systems_wingman"]["fallbacks"][0]["model"] = "claude-sonnet-5-6"
+        bad_cfg["roles"]["systems_wingman"]["fallbacks"][0]["alias"] = "sonnet"
+        with self.assertRaises(ValueError):
+            roster.validate_config(bad_cfg)
+
     def test_reduced_independence(self):
         for author in ["", "unknown", "codex/gpt-6.3-astra"]:
             result = route.select(CFG, "review_audit", ["codex"], author=author)

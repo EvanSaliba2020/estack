@@ -1,9 +1,10 @@
 {
   "$schema": "estack-models/v2",
-  "lastEvaluated": "2026-12-29",
+  "lastEvaluated": "2026-12-30",
   "policy": {
     "requireCrossVendorReview": true,
     "neverDefaultMaxEffort": true,
+    "neverDefaultClaudeSonnet": true,
     "unstickAfterFailedAttempts": 2,
     "checkpointFile": ".agents/handoff.md"
   },
@@ -46,11 +47,12 @@
         {
           "provider": "claudeAgent",
           "vendor": "anthropic",
-          "model": "claude-sonnet-5-6",
-          "alias": "sonnet",
+          "model": "claude-opus-5-6",
+          "alias": "opus",
           "optionKey": "effort",
           "defaultEffort": "xhigh",
           "hardEffort": "xhigh",
+          "escalateEffort": "max",
           "notes": "Alternate coordinating model."
         },
         {
@@ -133,12 +135,13 @@
         {
           "provider": "claudeAgent",
           "vendor": "anthropic",
-          "model": "claude-sonnet-5-6",
-          "alias": "sonnet",
+          "model": "claude-opus-5-6",
+          "alias": "opus",
           "optionKey": "effort",
           "defaultEffort": "xhigh",
           "hardEffort": "xhigh",
-          "notes": "Fast Claude fallback when Codex is unavailable or capped."
+          "escalateEffort": "max",
+          "notes": "Claude Opus fallback when Codex is unavailable or capped."
         },
         {
           "provider": "antigravity",
@@ -180,11 +183,12 @@
         {
           "provider": "claudeAgent",
           "vendor": "anthropic",
-          "model": "claude-sonnet-5-6",
-          "alias": "sonnet",
+          "model": "claude-opus-5-6",
+          "alias": "opus",
           "optionKey": "effort",
           "defaultEffort": "xhigh",
           "hardEffort": "xhigh",
+          "escalateEffort": "max",
           "notes": "Cross-vendor UI fallback."
         },
         {
@@ -240,11 +244,12 @@
         {
           "provider": "claudeAgent",
           "vendor": "anthropic",
-          "model": "claude-sonnet-5-6",
-          "alias": "sonnet",
+          "model": "claude-opus-5-6",
+          "alias": "opus",
           "optionKey": "effort",
           "defaultEffort": "xhigh",
           "hardEffort": "xhigh",
+          "escalateEffort": "max",
           "notes": "Cross-vendor Anthropic fallback."
         },
         {

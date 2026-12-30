@@ -58,6 +58,10 @@ def validate_config(cfg: dict) -> None:
                                                   for k in ("provider", "model", "vendor")):
                 raise ValueError(f"Missing provider/model/vendor for {name} entry {i}")
             provider, model = entry["provider"], entry["model"]
+            alias = entry.get("alias") or ""
+            if policy.get("neverDefaultClaudeSonnet", True) and entry.get("vendor") == "anthropic":
+                if "sonnet" in model.lower() or "sonnet" in alias.lower():
+                    raise ValueError(f"Policy violation: {name} cannot use Claude Sonnet ({provider}/{model}); always use Opus.")
             target = (provider, model)
             if target in targets:
                 raise ValueError(f"Duplicate {target} in {name}")

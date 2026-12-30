@@ -39,6 +39,7 @@ When ranking candidates into the 5 roles:
 - **Cross-vendor review invariant (`requireCrossVendorReview: true`)**: `review_audit.primary` MUST be a **different vendor** from `backend_systems.primary`.
 - **Cross-vendor wingman preference**: Prefer a **different vendor** from `backend_systems` for `systems_wingman` (for unstick debugging and true 3-vendor `arena` runs).
 - **Pareto effort rule (`neverDefaultMaxEffort: true`)**: Pick the knee of the performance-vs-cost curve (`defaultEffort` for everyday work, `hardEffort` for hard bugs/reviews, `escalateEffort` only on failure). Never default to `max` or `ultra`.
+- **No Claude Sonnet defaults (`neverDefaultClaudeSonnet: true`)**: Never assign Claude Sonnet as a primary or fallback model for any role; always use Claude Opus for Anthropic / `claudeAgent` slots.
 - **Close-call tiebreaker**: If two models are within ~2–3% on public benchmarks for a role, offer to run a blinded head-to-head `/arena` bakeoff on a real task from the user's repo before swapping.
 
 ### 4. Present Findings & Ask for Confirmation

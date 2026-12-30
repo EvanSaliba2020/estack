@@ -1,6 +1,6 @@
 # Active Model Roster (`ACTIVE-ROLES.md`)
 
-> **Auto-generated from `models.json`** (last evaluated: `2026-12-29`). Run the `model-refresh` skill whenever new frontier models release, then regenerate via `scripts/sync-models.py`.
+> **Auto-generated from `models.json`** (last evaluated: `2026-12-30`). Run the `model-refresh` skill whenever new frontier models release, then regenerate via `scripts/sync-models.py`.
 
 ## Control Plane vs. Worker Plane (Default Effort → Hard / Escalate)
 
@@ -19,9 +19,8 @@
 | `gemini-4-neon` | `antigravity` | `gemini-4-neon` | `thought_level` |
 | `gemini-pro-orchestrator-neon` | `antigravity` | `gemini-pro-orchestrator-neon` | *(none)* |
 | `gemini-helium` | `antigravity` | `gemini-helium` | `thought_level` |
-| `sonnet` | `claudeAgent` | `claude-sonnet-5-6` | `effort` |
-| `gpt-6.3-astra` | `codex` | `gpt-6.3-astra` | `reasoningEffort` |
 | `opus` | `claudeAgent` | `claude-opus-5-6` | `effort` |
+| `gpt-6.3-astra` | `codex` | `gpt-6.3-astra` | `reasoningEffort` |
 | `claude-opus-5-5` | `antigravity` | `claude-opus-5-5` | `thought_level` |
 | `gemini-4-carbon` | `antigravity` | `gemini-4-carbon` | `thought_level` |
 
@@ -29,11 +28,11 @@
 
 Filter by user permission, model availability and prior attempts. Announce any fallback.
 
-- **`orchestrator`**: `antigravity/gemini-4-neon` (`medium`) → `antigravity/gemini-pro-orchestrator-neon` (`default`) → `antigravity/gemini-helium` (`high`) → `claudeAgent/claude-sonnet-5-6` (`xhigh`) → `codex/gpt-6.3-astra` (`xhigh`)
+- **`orchestrator`**: `antigravity/gemini-4-neon` (`medium`) → `antigravity/gemini-pro-orchestrator-neon` (`default`) → `antigravity/gemini-helium` (`high`) → `claudeAgent/claude-opus-5-6` (`xhigh`) → `codex/gpt-6.3-astra` (`xhigh`)
 - **`backend_systems`**: `claudeAgent/claude-opus-5-6` (`xhigh`) → `codex/gpt-6.3-astra` (`xhigh`) → `antigravity/claude-opus-5-5` (`high`) → `antigravity/gemini-4-neon` (`high`)
-- **`systems_wingman`**: `codex/gpt-6.3-astra` (`xhigh`) → `claudeAgent/claude-sonnet-5-6` (`xhigh`) → `antigravity/gemini-4-neon` (`medium`)
-- **`ui_visual`**: `antigravity/gemini-4-neon` (`xhigh`) → `antigravity/gemini-4-carbon` (`high`) → `claudeAgent/claude-sonnet-5-6` (`xhigh`) → `codex/gpt-6.3-astra` (`xhigh`)
-- **`review_audit`**: `antigravity/gemini-4-neon` (`high`) → `codex/gpt-6.3-astra` (`xhigh`) → `antigravity/claude-opus-5-5` (`high`) → `claudeAgent/claude-sonnet-5-6` (`xhigh`) → `antigravity/gemini-4-carbon` (`high`)
+- **`systems_wingman`**: `codex/gpt-6.3-astra` (`xhigh`) → `claudeAgent/claude-opus-5-6` (`xhigh`) → `antigravity/gemini-4-neon` (`medium`)
+- **`ui_visual`**: `antigravity/gemini-4-neon` (`xhigh`) → `antigravity/gemini-4-carbon` (`high`) → `claudeAgent/claude-opus-5-6` (`xhigh`) → `codex/gpt-6.3-astra` (`xhigh`)
+- **`review_audit`**: `antigravity/gemini-4-neon` (`high`) → `codex/gpt-6.3-astra` (`xhigh`) → `antigravity/claude-opus-5-5` (`high`) → `claudeAgent/claude-opus-5-6` (`xhigh`) → `antigravity/gemini-4-carbon` (`high`)
 
 ## Choosing reviewers and retrying a worker
 

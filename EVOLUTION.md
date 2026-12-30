@@ -4,6 +4,13 @@ Tracks dated architectural upgrades, pruned rules, and trends evaluated via `mod
 
 ---
 
+## 2026-12-30 · Always Use Claude Opus (No Claude Sonnet Fallbacks)
+
+### Adopted
+- **No Claude Sonnet defaults (`models.json`, `scripts/roster.py`, `ACTIVE-ROLES.md`, `skills/model-refresh/SKILL.md`, `tests/test_route.py`)**: Replaced all `claudeAgent/claude-sonnet-5-6` fallback slots (`orchestrator`, `systems_wingman`, `ui_visual`, `review_audit`) with `claudeAgent/claude-opus-5-6` (`xhigh`) and enforced `neverDefaultClaudeSonnet: true` in `roster.validate_config` so model switching and future refreshes never default to Claude Sonnet.
+
+---
+
 ## 2026-12-29 · Control-Plane Discipline & Same-Model Delegation Guard
 
 ### Adopted

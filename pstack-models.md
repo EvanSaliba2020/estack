@@ -1,5 +1,5 @@
 # AUTO-GENERATED from models.json by scripts/sync-models.py — do not hand-edit.
-# Last evaluated: 2026-12-29
+# Last evaluated: 2026-12-30
 # `inherit-parent` or `auto` as a value: the role runs on the parent chat model.
 # A value `<model> <effort>`, such as `opus medium`, works natively in Claude Code's `Agent` tool.
 # Inside T3 Code, read ~/.agent-stack/t3-pstack-adapter.md and ~/.agent-stack/ACTIVE-ROLES.md: cross-vendor roles MUST run via `delegate_task`.
