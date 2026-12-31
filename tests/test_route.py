@@ -59,10 +59,13 @@ class Selection(unittest.TestCase):
                 elif entry["provider"] == "antigravity" and entry["vendor"] == "anthropic":
                     self.assertEqual(entry["defaultEffort"], "high", role_name)
                     self.assertEqual(entry["hardEffort"], "high", role_name)
-        ui_neon = route.select(CFG, "ui_visual", ["antigravity"], models=["antigravity/gemini-4-neon"])
-        self.assertEqual(ui_neon["targets"][0]["options"], {"thought_level": "xhigh"})
         ui_carbon = route.select(CFG, "ui_visual", ["antigravity"], models=["antigravity/gemini-4-carbon"])
         self.assertEqual(ui_carbon["targets"][0]["options"], {"thought_level": "high"})
+
+    def test_neon_only_orchestrates_and_reviews(self):
+        used = {name for name, role in CFG["roles"].items()
+                if any(e["model"] == "gemini-4-neon" for e in route.chain(role))}
+        self.assertEqual(used, {"orchestrator", "review_audit"})
 
     def test_never_default_claude_sonnet(self):
         import copy

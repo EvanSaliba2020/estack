@@ -36,6 +36,7 @@ For every candidate frontier model (new releases + incumbents), search independe
 
 When ranking candidates into the 5 roles:
 - **Control-plane resilience**: `orchestrator.primary` must prioritize high quota headroom, large context, and low cached-input burn to reduce interruptions.
+- **Gemini quota limit**: `gemini-4-neon` belongs in `orchestrator` and `review_audit` only, whatever its benchmarks, unless the user lifts this.
 - **Cross-vendor review invariant (`requireCrossVendorReview: true`)**: `review_audit.primary` MUST be a **different vendor** from `backend_systems.primary`.
 - **Cross-vendor wingman preference**: Prefer a **different vendor** from `backend_systems` for `systems_wingman` (for unstick debugging and true 3-vendor `arena` runs).
 - **Pareto effort rule (`neverDefaultMaxEffort: true`)**: Pick the knee of the performance-vs-cost curve (`defaultEffort` for everyday work, `hardEffort` for hard bugs/reviews, `escalateEffort` only on failure). Never default to `max` or `ultra`.

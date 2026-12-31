@@ -9,8 +9,8 @@ feature, refactoring: opus xhigh
 bug-fix: opus xhigh
 perf-issue: opus xhigh
 hillclimb: opus xhigh
-judgment and prose: gemini-4-neon medium
-arena runners: opus xhigh, gpt-6.3-astra xhigh, gemini-4-neon xhigh
+judgment and prose: opus xhigh
+arena runners: opus xhigh, gpt-6.3-astra xhigh
 arena cross-judge pool: gemini-4-neon high, gpt-6.3-astra xhigh, opus xhigh
 swarm workers: gpt-6.3-astra xhigh
 interrogate reviewers: gemini-4-neon high

@@ -4,6 +4,14 @@ Tracks dated architectural upgrades, pruned rules, and trends evaluated via `mod
 
 ---
 
+## 2026-12-31 · Gemini Neon Limited to Orchestration and Code Change Review
+
+### Adopted
+- **Neon roster limit (`models.json`, `roster.py`, `tests/test_route.py`)**: Gemini quota is finite, so `gemini-4-neon` stays only in `orchestrator` and `review_audit`. Claude Opus is now primary for `ui_visual` and writes `judgment and prose`; Gemini Carbon is the last UI fallback.
+- **Thinner Gemini main thread (`RULES.md`, `t3-pstack-adapter.md`, `skills/deep-audit/SKILL.md`)**: A Gemini main thread delegates all writing, including tiny fixes, and deep audits exclude Neon.
+
+---
+
 ## 2026-12-30 · Always Use Claude Opus (No Claude Sonnet Fallbacks)
 
 ### Adopted

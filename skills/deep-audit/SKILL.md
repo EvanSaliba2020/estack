@@ -1,15 +1,15 @@
 ---
 name: deep-audit
 description: >-
-  Deep standalone audit playbook for the active `review_audit` model (see
-  ~/.agent-stack/ACTIVE-ROLES.md) covering security, performance, accessibility,
+  Deep standalone audit playbook run by a `review_audit` route
+  model other than Gemini Neon (see ~/.agent-stack/ACTIVE-ROLES.md) covering security, performance, accessibility,
   architecture health, dependencies, and game frame-budget profiling. Use when
   auditing a codebase or subsystem and producing a prioritized remediation plan.
 ---
 
 # Deep Codebase Audit (`deep-audit`)
 
-Use `scripts/route.py review_audit` with the actual author and permitted providers when delegation is allowed. Disclose reduced independence for a same-vendor review. Conduct a thorough, evidence-backed audit of a codebase or subsystem and hand back a prioritized action plan ready for execution.
+Use `scripts/route.py review_audit` with the actual author, permitted providers and `--exclude antigravity/gemini-4-neon` when delegation is allowed: Neon is reserved for orchestration and code change review. Disclose reduced independence for a same-vendor review. Conduct a thorough, evidence-backed audit of a codebase or subsystem and hand back a prioritized action plan ready for execution.
 
 ## Scope Selection
 

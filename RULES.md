@@ -7,6 +7,7 @@ Shared rules across Claude Code, Antigravity (Gemini), and Codex inside T3 Code.
 - Use verbatim `pstack` (`poteto-mode`, 22 playbooks, 24 principles, `interrogate`, `arena`, `tdd`, `unslop`, `no-comments`, `statechart`, `benchmark-checklist`, `create-verification-skill`) for non-trivial work.
 - Read `~/.agent-stack/ACTIVE-ROLES.md` (generated from `models.json`) and `~/.agent-stack/t3-pstack-adapter.md` before delegating in T3 Code. Call `orchestrator_capabilities` once per thread to verify active providers.
 - Keep the current thread in charge as the **control plane** (plan, route, integrate, verify). Follow the user's provider restrictions throughout the task, including retries and review. Write code directly in the main thread only for tiny 1–2 file fixes, small review/integration glue, explicit solo requests, or when no delegated provider is permitted.
+- **Gemini quota is finite. `gemini-4-neon` does orchestration and code change review only.** A Gemini main thread writes no code, UI or prose deliverables itself, tiny fixes included, and launches no native Gemini subagents: it delegates through `delegate_task` to a non-Gemini target. Only an explicit solo request, or no other permitted provider, overrides this.
 - For any multi-file feature, Phase 1 scaffold, UI/visual track, or review, select permitted workers with `scripts/route.py` (per `t3-pstack-adapter.md`) and fan out scoped workers via `delegate_task` instead of writing implementation files in the main thread. **Do not skip delegation when a role (e.g., `ui_visual`, `review_audit`) resolves to the same model as the main thread**—delegate to a fresh, scoped worker for clean context and parallel execution. Keep delegation flat, respect context limits, and start at the configured default or hard effort.
 - On a quota or availability failure, preserve partial progress, announce the fallback and exclude prior attempts. If all permitted candidates fail, save a checkpoint. Never silently enable an excluded provider.
 - Choose reviewers against the actual author. Identify a same-vendor second pass as such. After two failed fixes, seek a different permitted vendor or recheck the original assumption when none is available.
@@ -27,7 +28,7 @@ Even when the user does not type a `/slash` command or skill name, match intent 
 - **Empty folder + build/create app or site** → `new-project` (stack lock, Vercel + `@vercel/analytics`, `AGENTS.md`, `setup-verify-hook.py`, `ui-ux`, T3 scripts).
 - **Onboard / bootstrap existing repo** → `repo-init` (`AGENTS.md`, Vercel check, T3 scripts, `setup-verify-hook.py`).
 - **Multi-file feature, bug fix, or refactor** → `poteto-mode` (`scripts/route.py`, scoped workers, tests, `.agents/handoff.md`).
-- **Review diff/PR or check before push** → `interrogate` (or `deep-audit` for security/perf/a11y/architecture) using `scripts/route.py review_audit --providers <ids> --author <actual-author>`.
+- **Review diff/PR or check before push** → `interrogate` (or `deep-audit` for security/perf/a11y/architecture) using `scripts/route.py review_audit --providers <ids> --author <actual-author>` (`deep-audit` adds `--exclude antigravity/gemini-4-neon`).
 - **Compare approaches / design bake-off** → `arena` (T3 worktrees) or `architect`.
 - **UI/UX design, layout, or visual polish** → `ui-ux` routed via `scripts/route.py ui_visual --providers <ids>`.
 - **Resume / continue prior session** → read `.agents/handoff.md` and verify against `git status`/`git diff`.
@@ -39,4 +40,4 @@ Even when the user does not type a `/slash` command or skill name, match intent 
 - `model-refresh`: Benchmark new frontier models and update `models.json`.
 - `stack-radar`: Check upstream `pstack`, tool releases, and workflow trends; log decisions in `EVOLUTION.md`.
 - `new-project` / `repo-init`: Scaffold a new repo or onboard an existing repo with a single `AGENTS.md` and T3 project scripts.
-- `ui-ux` / `deep-audit`: Frontend craft (`ui_visual`) and security, performance, accessibility, or architecture audits (`review_audit`).
+- `ui-ux` / `deep-audit`: Frontend craft (`ui_visual`) and security, performance, accessibility, or architecture audits (`review_audit` route, excluding `antigravity/gemini-4-neon`).

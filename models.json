@@ -103,16 +103,6 @@
           "defaultEffort": "high",
           "hardEffort": "high",
           "notes": "Separate Antigravity 3rd-party quota pool (highest available thought_level: high)."
-        },
-        {
-          "provider": "antigravity",
-          "vendor": "google",
-          "model": "gemini-4-neon",
-          "alias": "gemini-4-neon",
-          "optionKey": "thought_level",
-          "defaultEffort": "high",
-          "hardEffort": "high",
-          "notes": "Final configured backend option."
         }
       ]
     },
@@ -145,13 +135,13 @@
         },
         {
           "provider": "antigravity",
-          "vendor": "google",
-          "model": "gemini-4-neon",
-          "alias": "gemini-4-neon",
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "alias": "claude-opus-5-5",
           "optionKey": "thought_level",
-          "defaultEffort": "medium",
+          "defaultEffort": "high",
           "hardEffort": "high",
-          "notes": "Antigravity fallback."
+          "notes": "Antigravity fallback on the non-Gemini quota pool."
         }
       ]
     },
@@ -159,38 +149,17 @@
       "label": "UI/UX, Visual Parity & Frontend Craft (Delegated)",
       "criteria": "Best visual design fidelity, responsive/a11y frontend polish, multimodal inspection, and interactive UX turnaround.",
       "primary": {
-        "provider": "antigravity",
-        "vendor": "google",
-        "model": "gemini-4-neon",
-        "alias": "gemini-4-neon",
-        "optionKey": "thought_level",
+        "provider": "claudeAgent",
+        "vendor": "anthropic",
+        "model": "claude-opus-5-6",
+        "alias": "opus",
+        "optionKey": "effort",
         "defaultEffort": "xhigh",
         "hardEffort": "xhigh",
-        "escalateEffort": "xhigh",
-        "notes": "Always dispatched at highest available thought_level (xhigh) for UI design."
+        "escalateEffort": "max",
+        "notes": "UI design and frontend implementation."
       },
       "fallbacks": [
-        {
-          "provider": "antigravity",
-          "vendor": "google",
-          "model": "gemini-4-carbon",
-          "alias": "gemini-4-carbon",
-          "optionKey": "thought_level",
-          "defaultEffort": "high",
-          "hardEffort": "high",
-          "notes": "Secondary Gemini frontier model (highest available thought_level: high)."
-        },
-        {
-          "provider": "claudeAgent",
-          "vendor": "anthropic",
-          "model": "claude-opus-5-6",
-          "alias": "opus",
-          "optionKey": "effort",
-          "defaultEffort": "xhigh",
-          "hardEffort": "xhigh",
-          "escalateEffort": "max",
-          "notes": "Cross-vendor UI fallback."
-        },
         {
           "provider": "codex",
           "vendor": "openai",
@@ -202,12 +171,32 @@
           "escalateEffort": "max",
           "contextSoftCapTokens": 220000,
           "notes": "UI work when Codex is the permitted provider."
+        },
+        {
+          "provider": "antigravity",
+          "vendor": "anthropic",
+          "model": "claude-opus-5-5",
+          "alias": "claude-opus-5-5",
+          "optionKey": "thought_level",
+          "defaultEffort": "high",
+          "hardEffort": "high",
+          "notes": "Antigravity UI fallback on the non-Gemini quota pool."
+        },
+        {
+          "provider": "antigravity",
+          "vendor": "google",
+          "model": "gemini-4-carbon",
+          "alias": "gemini-4-carbon",
+          "optionKey": "thought_level",
+          "defaultEffort": "high",
+          "hardEffort": "high",
+          "notes": "Last resort: spends Gemini quota."
         }
       ]
     },
     "review_audit": {
-      "label": "Adversarial Review, Testing & Deep Audits (Always Fresh Delegated)",
-      "criteria": "Top cross-vendor analytical reasoning & bug-finding distinct from backend_systems vendor.",
+      "label": "Code Change Review (Always Fresh Delegated)",
+      "criteria": "Top cross-vendor bug-finding on diffs, distinct from the backend_systems vendor.",
       "primary": {
         "provider": "antigravity",
         "vendor": "google",

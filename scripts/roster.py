@@ -96,7 +96,6 @@ def validate_config(cfg: dict) -> None:
 
 def render_pstack_models(cfg: dict) -> str:
     roles = cfg["roles"]
-    orch = roles["orchestrator"]["primary"]
     backend = roles["backend_systems"]["primary"]
     wingman = roles["systems_wingman"]["primary"]
     ui = roles["ui_visual"]["primary"]
@@ -125,7 +124,7 @@ def render_pstack_models(cfg: dict) -> str:
         f"bug-fix: {fmt_alias(backend, 'hardEffort')}",
         f"perf-issue: {fmt_alias(backend, 'hardEffort')}",
         f"hillclimb: {fmt_alias(backend, 'hardEffort')}",
-        f"judgment and prose: {fmt_alias(orch, 'defaultEffort')}",
+        f"judgment and prose: {fmt_alias(backend, 'defaultEffort')}",
         f"arena runners: {', '.join(arena_runners)}",
         f"arena cross-judge pool: {', '.join(cross_judges)}",
         f"swarm workers: {fmt_alias(wingman, 'defaultEffort')}",

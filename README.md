@@ -32,7 +32,7 @@ Use Git, Python 3.9 or newer and macOS, Linux, WSL2 or Windows PowerShell. The U
 
 | Permitted providers | What to expect |
 | :--- | :--- |
-| All three | The default planner is Gemini Neon. Claude Opus handles core backend work. Codex handles scoped work. Review selection depends on the actual author. |
+| All three | Gemini Neon plans and reviews code changes, nothing else, to save its quota. Claude Opus handles core backend and UI work. Codex handles scoped work. Review selection depends on the actual author. |
 | Any two | The resolver filters candidates by provider and model. Two providers can share a model vendor. |
 | Codex only | Astra can plan, implement UI and backend changes, and run checks. A fresh same-vendor pass must be identified as such. |
 | Claude Code only | The available Claude models can cover implementation. The same review limitation applies. |
@@ -80,14 +80,14 @@ Each role has an ordered list of candidates. [route.py](./scripts/route.py) filt
 flowchart TD
     U["You (Main T3 Code Thread)"] --> O["Orchestrator (Gemini Neon at medium)\nsaves .agents/handoff.md"]
 
-    O --> B["Backend and core systems\nClaude Opus 5.6 (medium or high)\nArchitecture, database, auth, APIs"]
-    O --> W["Systems wingman\nCodex GPT-6.3 Astra (medium or high)\nSmall tasks, parallel sweeps, unstick"]
-    O --> UI["UI and frontend\nFresh Gemini Neon (medium or high)\nLayouts, accessibility, browser checks"]
+    O --> B["Backend and core systems\nClaude Opus 5.6 (xhigh)\nArchitecture, database, auth, APIs"]
+    O --> W["Systems wingman\nCodex GPT-6.3 Astra (xhigh)\nSmall tasks, parallel sweeps, unstick"]
+    O --> UI["UI and frontend\nClaude Opus 5.6 (xhigh)\nLayouts, accessibility, browser checks"]
 
     B -. "Usage cap hit" .-> W
     W -. "Usage cap hit" .-> FB["Next permitted candidate or checkpoint"]
 
-    B --> R["Independent review when available\nReal tests and /interrogate bug hunt"]
+    B --> R["Independent review when available\nGemini Neon for non-Google authors\nReal tests and /interrogate bug hunt"]
     W --> R
     UI --> R
 
